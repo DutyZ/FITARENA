@@ -1,0 +1,50 @@
+import { useState } from 'react'
+import { useAuth } from './auth/context.ts'
+import BottomNav, { type TabId } from './components/BottomNav.tsx'
+import Allenamento from './screens/Allenamento.tsx'
+import AuthScreen from './screens/AuthScreen.tsx'
+import Classifica, { type ClassificaView } from './screens/Classifica.tsx'
+import Home from './screens/Home.tsx'
+import Profilo from './screens/Profilo.tsx'
+import SetupScreen from './screens/SetupScreen.tsx'
+
+export default function App() {
+  const { status } = useAuth()
+  const [tab, setTab] = useState<TabId>('home')
+  const [classificaView, setClassificaView] = useState<ClassificaView>('board')
+  // Senza .env si può comunque provare l'allenamento (senza salvare)
+  const [guest, setGuest] = useState(false)
+
+  if (status === 'loading') {
+    return (
+      <div className="app app--center">
+        <p className="cam__loading">
+          <span className="spinner" aria-hidden="true" />
+          Carico…
+        </p>
+      </div>
+    )
+  }
+  if (status === 'unconfigured' && !guest) return <SetupScreen onGuest={() => setGuest(true)} />
+  if (status === 'signed-out') return <AuthScreen />
+
+  return (
+    <div className="app">
+      <main className="app__content">
+        {tab === 'home' && (
+          <Home
+            onTrain={() => setTab('allenamento')}
+            onOpenRecap={() => {
+              setClassificaView('recap')
+              setTab('classifica')
+            }}
+          />
+        )}
+        {tab === 'allenamento' && <Allenamento />}
+        {tab === 'classifica' && <Classifica view={classificaView} onViewChange={setClassificaView} />}
+        {tab === 'profilo' && <Profilo />}
+      </main>
+      <BottomNav active={tab} onChange={setTab} />
+    </div>
+  )
+}

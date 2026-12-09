@@ -1,0 +1,782 @@
+/* ═══════════════════════════════════════════════════════════════════
+   Stile "sport game": va DOPO index.css e lo rifinisce.
+   Colori: solo variabili di src/theme.ts. Animazioni spente se l'utente
+   preferisce meno movimento (vedi in fondo).
+   ═══════════════════════════════════════════════════════════════════ */
+
+:root {
+  --glow: 0 0 22px color-mix(in srgb, var(--accent) 50%, transparent);
+  --ease-pop: cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+body {
+  background:
+    radial-gradient(900px 420px at 50% -8%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 65%),
+    repeating-linear-gradient(-55deg, transparent 0 26px, color-mix(in srgb, var(--text) 2.2%, transparent) 26px 27px),
+    var(--bg);
+  background-attachment: fixed;
+}
+
+/* ───── Titoli ───── */
+.screen {
+  /* "backwards" e non "both": a fine animazione l'elemento non resta con un transform attivo */
+  animation: screen-in 0.35s ease-out backwards;
+}
+
+.screen__title {
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+.screen__title::after {
+  content: '';
+  display: block;
+  width: 64px;
+  height: 5px;
+  margin-top: 6px;
+  background: var(--accent);
+  box-shadow: var(--glow);
+  transform: skewX(-24deg);
+}
+
+.card h2,
+.card h3,
+.reps__head h2,
+.guide__head h2 {
+  font-style: italic;
+  font-weight: 900;
+}
+
+/* ───── Pulsanti "arcade": spessore in basso che si schiaccia ───── */
+.btn {
+  position: relative;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 100%, #fff 18%), var(--accent));
+  border-radius: 12px;
+  box-shadow:
+    0 5px 0 var(--accent-deep),
+    0 10px 22px color-mix(in srgb, var(--accent) 22%, transparent);
+  font-style: italic;
+  font-weight: 900;
+  transition: transform 0.08s, box-shadow 0.08s;
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 var(--accent-deep);
+}
+
+.btn--ghost {
+  background: var(--surface2);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--border) 100%, #000 25%);
+}
+
+.btn--ghost:active:not(:disabled) {
+  box-shadow: 0 1px 0 var(--border);
+}
+
+.btn--small {
+  box-shadow: 0 3px 0 var(--accent-deep);
+}
+
+.btn--ghost.btn--small {
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--border) 100%, #000 25%);
+}
+
+/* ───── Card ───── */
+.card,
+.reps,
+.guide,
+.save {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--surface) 100%, #fff 3%), var(--surface));
+  border-left: 4px solid var(--accent);
+}
+
+/* ───── Navigazione in basso ───── */
+.nav {
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(10px);
+}
+
+.nav__item {
+  position: relative;
+}
+
+.nav__item::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 28%;
+  right: 28%;
+  height: 3px;
+  background: var(--accent);
+  border-radius: 0 0 4px 4px;
+  box-shadow: var(--glow);
+  transform: scaleX(0);
+  transition: transform 0.25s var(--ease-pop);
+}
+
+.nav__item--active::before {
+  transform: scaleX(1);
+}
+
+.nav__item--active .nav__icon {
+  animation: nav-bounce 0.45s var(--ease-pop);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 70%, transparent));
+}
+
+/* ───── Selettore esercizio e segmented ───── */
+.picker__item--active,
+.seg__item--active {
+  box-shadow: 0 3px 0 var(--accent-deep);
+  font-style: italic;
+}
+
+/* ───── Barre (livello, esercizi): fascia animata ───── */
+.level .bar > span {
+  background: repeating-linear-gradient(-45deg, var(--accent) 0 10px, var(--accent-deep) 10px 20px);
+  background-size: 28px 28px;
+  box-shadow: var(--glow);
+  animation: stripes 0.9s linear infinite;
+}
+
+.level {
+  background:
+    radial-gradient(260px 120px at 100% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
+    var(--surface);
+}
+
+.level__head h2 {
+  text-shadow: var(--glow);
+}
+
+/* ───── Serie / fiamma ───── */
+.streak__flame {
+  display: inline-block;
+  transform-origin: 50% 90%;
+}
+
+.streak--hot {
+  border-left-color: var(--flame);
+  background:
+    radial-gradient(240px 110px at 0% 50%, color-mix(in srgb, var(--flame) 20%, transparent), transparent 70%),
+    var(--surface);
+}
+
+.streak--hot .streak__flame {
+  animation: flicker 1.4s ease-in-out infinite;
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--flame) 80%, transparent));
+}
+
+.streak--hot h2 {
+  color: var(--flame);
+}
+
+/* ───── Contatori: "pop" quando il numero cambia (la key del React lo rimonta) ───── */
+.counter strong {
+  display: inline-block;
+  animation: pop 0.45s var(--ease-pop);
+}
+
+.counter--ok strong {
+  text-shadow: 0 0 14px color-mix(in srgb, var(--success) 60%, transparent);
+}
+
+.counter--bad strong {
+  animation-name: shake;
+  animation-duration: 0.4s;
+  text-shadow: 0 0 14px color-mix(in srgb, var(--danger) 50%, transparent);
+}
+
+.timer strong {
+  text-shadow: 0 0 18px color-mix(in srgb, currentColor 50%, transparent);
+}
+
+/* ───── Flash sul video quando si conta una ripetizione ───── */
+.flash {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  pointer-events: none;
+  animation: flash-box 0.95s ease-out forwards;
+}
+
+.flash--ok {
+  box-shadow:
+    inset 0 0 0 5px var(--success),
+    inset 0 0 70px color-mix(in srgb, var(--success) 50%, transparent);
+}
+
+.flash--bad {
+  box-shadow:
+    inset 0 0 0 5px var(--danger),
+    inset 0 0 70px color-mix(in srgb, var(--danger) 50%, transparent);
+}
+
+.flash__text {
+  font-size: clamp(2.6rem, 14vw, 4.2rem);
+  font-style: italic;
+  font-weight: 900;
+  line-height: 1;
+  text-align: center;
+  text-transform: uppercase;
+  /* contorno scuro: leggibile su qualsiasi sfondo, chiaro o scuro */
+  -webkit-text-stroke: 2px rgba(0, 0, 0, 0.55);
+  paint-order: stroke fill;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.6);
+  animation: flash-text 0.95s var(--ease-pop) forwards;
+}
+
+.flash--ok .flash__text {
+  color: var(--success);
+}
+
+.flash--bad .flash__text {
+  color: var(--danger);
+  font-size: 1.5rem;
+}
+
+/* ───── Celebrazioni a schermo intero (livello, badge) ───── */
+.celebrate {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  overflow: hidden;
+  /* sfondo PIENO (mai trasparente): la schermata sotto non deve disturbare */
+  background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--accent) 30%, #070a05), #040605 75%);
+  text-align: center;
+  animation: fade-in 0.3s ease-out;
+}
+
+/* raggi che girano dietro */
+.celebrate::before {
+  content: '';
+  position: absolute;
+  inset: -40%;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--accent) 16%, transparent) 0 7deg, transparent 7deg 18deg);
+  mask-image: radial-gradient(circle, #000 12%, transparent 62%);
+  animation: spin 16s linear infinite;
+}
+
+.celebrate__card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 340px;
+}
+
+.celebrate__kicker {
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 900;
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+  animation: fade-in 0.5s 0.1s ease-out both;
+}
+
+.celebrate__big {
+  margin: 0;
+  font-size: clamp(4.5rem, 26vw, 7rem);
+  font-style: italic;
+  font-weight: 900;
+  line-height: 0.95;
+  text-shadow: var(--glow), 0 6px 0 var(--accent-deep);
+  animation: slam 0.7s var(--ease-pop) 0.1s both;
+}
+
+.celebrate__icon {
+  font-size: 6rem;
+  line-height: 1;
+  filter: drop-shadow(0 0 24px color-mix(in srgb, var(--accent) 80%, transparent));
+  animation: spin-in 0.9s var(--ease-pop) 0.1s both;
+}
+
+.celebrate__name {
+  margin: 0;
+  color: var(--accent);
+  font-size: 1.9rem;
+  font-style: italic;
+  font-weight: 900;
+  text-transform: uppercase;
+  animation: slam 0.6s var(--ease-pop) 0.35s both;
+}
+
+.celebrate__text {
+  margin: 0;
+  color: var(--text-muted);
+  animation: fade-in 0.5s 0.6s ease-out both;
+}
+
+.celebrate .btn {
+  margin-top: 14px;
+  animation: fade-in 0.4s 0.8s ease-out both;
+}
+
+/* coriandoli: ogni pezzo ha --x, --c, --d, --delay, --r impostati dal componente */
+.confetti {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.confetti span {
+  position: absolute;
+  top: -20px;
+  left: var(--x);
+  width: 9px;
+  height: 15px;
+  background: var(--c);
+  border-radius: 2px;
+  opacity: 0;
+  animation: confetti-fall var(--d) linear var(--delay) infinite;
+}
+
+/* ───── Brillio sui badge ───── */
+.shine {
+  position: relative;
+  overflow: hidden;
+}
+
+.shine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.35) 50%, transparent 65%);
+  transform: translateX(-130%);
+  animation: shine 2.6s ease-in-out 0.6s infinite;
+  pointer-events: none;
+}
+
+.saved__badges li {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--accent);
+  animation: badge-pop 0.7s var(--ease-pop) both;
+}
+
+.saved__badges li:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.saved__badges li:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.saved__badges li::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.3) 50%, transparent 65%);
+  transform: translateX(-130%);
+  animation: shine 2.2s ease-in-out 0.7s infinite;
+  pointer-events: none;
+}
+
+.saved__badges li > span {
+  display: inline-block;
+  animation: spin-in 0.9s var(--ease-pop) 0.2s both;
+}
+
+.badges__item--earned {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 14%, var(--surface2)), var(--surface2));
+  box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.badges__item--earned::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 38%, rgba(255, 255, 255, 0.18) 50%, transparent 62%);
+  transform: translateX(-130%);
+  animation: shine 4.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.saved {
+  animation: badge-pop 0.6s var(--ease-pop) both;
+}
+
+.saved__points {
+  text-shadow: 0 0 22px color-mix(in srgb, var(--success) 55%, transparent);
+  animation: slam 0.6s var(--ease-pop) 0.1s both;
+}
+
+/* ───── Logo ───── */
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.logo img {
+  display: block;
+  width: auto;
+}
+
+.logo__word {
+  color: var(--accent);
+  font-size: 1.5rem;
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  text-shadow: var(--glow);
+  text-transform: uppercase;
+}
+
+.auth .logo {
+  align-self: flex-start;
+}
+
+.auth .logo__word {
+  font-size: 2.2rem;
+}
+
+.app__brand {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+/* ───── Podio ───── */
+.podium3 {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: end;
+  gap: 8px;
+  padding: 18px 4px 0;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: radial-gradient(260px 200px at 50% 0%, color-mix(in srgb, var(--gold) 14%, transparent), transparent 70%);
+}
+
+.step {
+  --delay: 0s;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.step--1 {
+  --c: var(--gold);
+  --h: 150px;
+  --delay: 0.55s;
+  order: 2;
+}
+
+.step--2 {
+  --c: var(--silver);
+  --h: 112px;
+  --delay: 0.3s;
+  order: 1;
+}
+
+.step--3 {
+  --c: var(--bronze);
+  --h: 84px;
+  --delay: 0.05s;
+  order: 3;
+}
+
+.step__who {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  margin-bottom: 8px;
+  text-align: center;
+  animation: fade-up 0.6s ease-out calc(var(--delay) + 0.5s) both;
+}
+
+.step__crown {
+  font-size: 1.8rem;
+  line-height: 1;
+  animation: bob 1.6s ease-in-out infinite;
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--gold) 80%, transparent));
+}
+
+.step__avatar {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border: 3px solid var(--c);
+  border-radius: 50%;
+  background: var(--surface2);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--c) 45%, transparent);
+  font-size: 1.4rem;
+  font-weight: 900;
+}
+
+.step--1 .step__avatar {
+  width: 66px;
+  height: 66px;
+  font-size: 1.7rem;
+}
+
+.step__who strong {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9rem;
+}
+
+.step__who small {
+  color: var(--c);
+  font-size: 0.85rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.step__block {
+  display: grid;
+  place-items: start center;
+  width: 100%;
+  height: var(--h);
+  padding-top: 8px;
+  border-radius: 12px 12px 0 0;
+  background: linear-gradient(180deg, var(--c), color-mix(in srgb, var(--c) 35%, #000));
+  color: var(--accent-text);
+  font-size: 2.4rem;
+  font-style: italic;
+  font-weight: 900;
+  line-height: 1;
+  transform-origin: bottom;
+  animation: rise 0.8s cubic-bezier(0.2, 1, 0.3, 1) var(--delay) both;
+}
+
+.podium3__me {
+  margin: 12px 0 0;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.podium3__me strong {
+  color: var(--accent);
+}
+
+/* ═══════════ Animazioni ═══════════ */
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.4);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-6px) scale(1.15);
+  }
+  40% {
+    transform: translateX(6px) scale(1.15);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(4px);
+  }
+}
+
+@keyframes flash-box {
+  0% {
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes flash-text {
+  0% {
+    opacity: 0;
+    transform: scale(0.4) translateY(24px);
+  }
+  22% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1) translateY(-6px);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.95) translateY(-34px);
+  }
+}
+
+@keyframes slam {
+  0% {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes spin-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.2) rotate(-200deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0);
+  }
+}
+
+@keyframes badge-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6) translateY(20px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes shine {
+  0% {
+    transform: translateX(-130%);
+  }
+  55%,
+  100% {
+    transform: translateX(130%);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes stripes {
+  to {
+    background-position: 28px 0;
+  }
+}
+
+@keyframes flicker {
+  0%,
+  100% {
+    transform: scale(1) rotate(-3deg);
+  }
+  25% {
+    transform: scale(1.12, 1.2) rotate(3deg);
+  }
+  50% {
+    transform: scale(0.96, 1.05) rotate(-2deg);
+  }
+  75% {
+    transform: scale(1.08, 1.15) rotate(2deg);
+  }
+}
+
+@keyframes nav-bounce {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  40% {
+    transform: translateY(-6px) scale(1.25);
+  }
+  100% {
+    transform: translateY(-2px) scale(1.1);
+  }
+}
+
+@keyframes rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-6deg);
+  }
+  50% {
+    transform: translateY(-5px) rotate(6deg);
+  }
+}
+
+@keyframes confetti-fall {
+  0% {
+    opacity: 1;
+    transform: translateY(0) rotate(var(--r));
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(105vh) rotate(calc(var(--r) + 720deg));
+  }
+}
+
+/* ═══════════ Meno movimento: tutto resta, ma fermo ═══════════ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .confetti,
+  .celebrate::before {
+    display: none;
+  }
+}

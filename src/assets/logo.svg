@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ═══════════════════════════════════════════════════════════════
+  SEGNAPOSTO DEL LOGO — sostituisci questo file con il tuo logo.
+  Tieni lo stesso nome (src/assets/logo.svg). Consigli:
+   • SVG quadrato o quasi (viewBox tipo 0 0 64 64), sfondo trasparente;
+   • colori chiari: l'app ha sfondo scuro;
+   • dopo averlo sostituito esegui `npm run icons` per rigenerare le
+     icone dell'app installata (public/icons) e la favicon.
+  ═══════════════════════════════════════════════════════════════
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="FitArena">
+  <path fill="#c6ff3d" d="M17 12h30v10H29v8h15v10H29v14H17z"/>
+  <path fill="#c6ff3d" fill-opacity="0.55" d="M49 8 36 34h9l-7 22 19-30h-9z"/>
+</svg>

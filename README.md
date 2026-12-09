@@ -1,0 +1,181 @@
+# FitArena
+
+Web app (PWA) per allenarsi a corpo libero con gli amici, in stile gioco con classifiche.
+La telecamera riconosce l'esercizio e conta solo le ripetizioni fatte bene
+(es. "12 fatti, 10 validi"). Tutto gira sul dispositivo, nessun video viene caricato.
+
+Stack: Vite + React + TypeScript, MediaPipe Pose (`@mediapipe/tasks-vision`), Supabase (accesso, punteggi e classifiche).
+
+## Comandi
+
+```powershell
+npm install        # installa le dipendenze (solo la prima volta)
+npm run dev        # avvia il server di sviluppo -> http://localhost:5173
+npm run dev:phone  # come sopra, ma in HTTPS e visibile dal telefono (vedi sotto)
+npm run build      # controllo TypeScript + build di produzione in dist/
+npm run preview    # serve la build di produzione (qui funziona la PWA installabile)
+npm run lint       # controllo del codice
+npm test           # test automatici (una volta sola)
+npm run game:sql   # trasforma le regole di GAME.md in supabase/game_rules.sql
+npm run game:check # controlla che game_rules.sql sia allineato a GAME.md
+npm run icons      # rigenera icone PWA e favicon da src/assets/logo.svg
+npm run check:pwa  # controlla che la build in dist/ sia un'app installabile
+npm run verify     # controllo finale: regole, TypeScript, lint, test, build e PWA
+npm run test:watch # test che si rilanciano a ogni modifica
+```
+
+### Provare dal telefono
+
+Il browser del telefono permette la telecamera solo su pagine HTTPS, quindi serve questo comando
+(al posto di `npm run dev`):
+
+```powershell
+npm run dev:phone
+```
+
+1. Telefono e PC devono essere sulla **stessa rete Wi-Fi/router**.
+2. Nel terminale compaiono più indirizzi `Network`: usa quello della tua rete di casa
+   (di solito `192.168.x.x`), ignora quelli di VPN (Tailscale, Radmin...).
+3. Sul telefono apri `https://192.168.x.x:5173` (HTTPS, non http).
+4. Compare un avviso "connessione non privata": è normale, il certificato di sviluppo è
+   autofirmato. Su Chrome: *Avanzate* → *Procedi*. Su Safari: *Mostra dettagli* → *visita questo sito web*.
+5. Vai su **Allenamento**, premi **Avvia telecamera** e consenti l'uso della fotocamera.
+
+Se la pagina non si apre dal telefono, quasi sempre è il firewall di Windows: alla prima
+esecuzione di `npm run dev:phone` consenti Node.js sulle **reti private**.
+
+## Struttura
+
+```
+src/
+  theme.ts          colori dell'app (unico file da modificare per il tema)
+  index.css         stili globali
+  App.tsx           schermata attiva + navigazione
+  components/       BottomNav, PoseCamera (telecamera + indicatori), ExerciseSelector,
+                    ExerciseGuide (istruzioni telefono), ExerciseStats (contatori / cronometro)
+  screens/          Home, Allenamento, Classifica, Profilo
+  exercises/        riconoscimento degli esercizi, senza React
+    config.ts         TUTTE le soglie di tutti gli esercizi (unico file da regolare)
+    RepCounter.ts     macchina a stati su → giù → su, valida o scartata + motivo
+    HoldTimer.ts      cronometro del plank (gira solo con il corpo in linea)
+    pushup.ts, squat.ts, situp.ts, plank.ts   dai landmark agli angoli, uno per esercizio
+    RepDetector.ts, common.ts   parti condivise (filtro, lato del corpo, allineamento)
+    registry.ts, guides.ts      elenco esercizi, righe "live" e istruzioni telefono
+    geometry.ts, smoothing.ts, messages.ts
+    *.test.ts, simulate.ts   test con sequenze di angoli e pose simulate
+  pose/             riconoscimento della posa, senza React
+    PoseEngine.ts     ciclo per frame: MediaPipe + scheletro + FPS + analisi
+    analysis.ts       corpo intero? luce sufficiente?
+    camera.ts         apertura telecamera frontale e tipi di errore
+    landmarker.ts     caricamento del modello (GPU, con ripiego su CPU)
+    draw.ts, landmarks.ts
+public/icons/       icone della PWA
+public/models/      pose_landmarker_lite.task (modello MediaPipe, ~6 MB)
+public/mediapipe/   file wasm, copiati da node_modules dopo `npm install` (non in git)
+scripts/            copia dei wasm di MediaPipe
+GAME.md             regole di gioco (esercizi, punteggi, livelli, badge, ...)
+```
+
+Il modello e i wasm sono serviti dall'app stessa: nessun CDN, nessun video esce dal dispositivo.
+
+## Pubblicare online (Vercel)
+
+Guida passo passo in **[docs/DEPLOY.md](docs/DEPLOY.md)**: GitHub → Vercel, le due variabili d'ambiente
+(`VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`), impostazioni di Supabase e come installare l'app sul telefono.
+La configurazione è già in [vercel.json](vercel.json). Prima di pubblicare esegui `npm run verify`.
+
+## Logo e aspetto
+
+- **Logo:** sostituisci [src/assets/logo.svg](src/assets/logo.svg) (è un segnaposto), poi `npm run icons` per rigenerare
+  le icone dell'app installata (`public/icons`) e la favicon.
+- **Colori:** solo in [src/theme.ts](src/theme.ts) (compresi oro/argento/bronzo del podio e il colore della fiamma).
+- **Stile e animazioni:** [src/styles.game.css](src/styles.game.css). Rispetta l'impostazione del sistema
+  "riduci animazioni" (le spegne tutte).
+
+## Gioco: account, punti, classifiche (Supabase)
+
+Serve un progetto Supabase gratuito: **segui [docs/SUPABASE.md](docs/SUPABASE.md)** (circa 15 minuti). In breve:
+
+1. crea il progetto e incolla **un solo file**, `supabase/setup.sql`, nell'SQL Editor (installa tabelle, sicurezza, funzioni e regole);
+2. `Copy-Item .env.example .env` e inserisci Project URL e chiave `anon` (il file `.env` non va committato: è già in `.gitignore`);
+3. riavvia `npm run dev`.
+
+Senza `.env` l'app mostra una schermata di configurazione e permette di provare gli allenamenti senza salvare.
+
+Cosa c'è: registrazione e accesso; ogni allenamento si salva con esercizio, ripetizioni valide e scartate,
+secondi, punti e data; classifica settimanale, mensile e storica tra amici (si aggiungono per nome utente);
+serie giornaliera, livelli e badge; recap di fine settimana e fine mese; profilo con le statistiche.
+
+**Le regole del gioco** (punti, livelli, badge, limiti) sono in [GAME.md](GAME.md): modificale lì, esegui
+`npm run game:sql` e incolla `supabase/game_rules.sql` (o di nuovo `setup.sql`) nell'SQL Editor.
+
+**Il punteggio non è modificabile dall'app**: gli utenti non possono scrivere nelle tabelle, e l'unico modo di
+salvare un allenamento è la funzione `submit_workout`, che calcola i punti nel database con le regole di
+`exercise_rules`. Limiti e dettagli onesti in [docs/SUPABASE.md](docs/SUPABASE.md#7-come-è-protetto-il-punteggio-e-cosa-no).
+
+```
+src/
+  lib/supabase.ts       client Supabase (legge .env)
+  auth/                 accesso e registrazione (context.ts, AuthProvider.tsx, validation.ts)
+  game/                 chiamate al database (api.ts), calcoli puri (scoring.ts, workoutPayload.ts), tipi
+  screens/              Home (serie/livello), Classifica (+ Podio, Recap, amici), Profilo (statistiche, badge)
+  components/           ... + Podium, CelebrationOverlay (festa livello/badge), Confetti, Logo
+supabase/
+  setup.sql             UNICO file da incollare in Supabase (schema + regole), generato
+  schema.sql            tabelle, sicurezza (RLS) e funzioni
+  game_rules.sql        regole di gioco generate da GAME.md
+  tests/                test del database su un Postgres locale (PGlite) con lo schema reale
+scripts/                generatore SQL da GAME.md
+```
+
+## Come vengono contati gli esercizi
+
+Sotto il video, la riga "Gomito 128° · Corpo 5° dritto" mostra gli angoli in tempo reale:
+è il modo più rapido per capire quale soglia regolare. Dopo aver modificato
+`src/exercises/config.ts` basta ricaricare la pagina. `smoothing.tauMs` regola quanto viene
+"lisciato" il tremolio (più alto = più stabile ma più in ritardo). Scegli l'esercizio dal
+selettore della schermata Allenamento: cambiando esercizio compaiono le istruzioni per il telefono.
+
+Piegamenti, squat e addominali contano **ripetizioni** (su → giù → su): una ripetizione è
+**valida** solo se tutte le condizioni sono rispettate, altrimenti è **scartata** e l'app mostra il motivo.
+
+| Esercizio | Telefono | Condizione | Soglia (in `config.ts`) | Messaggio se manca |
+| --- | --- | --- | --- | --- |
+| Piegamenti | di fianco | gomito in basso | `PUSHUP_CONFIG.elbow.depthMax` = 100° | Non sei sceso abbastanza |
+| | | braccia estese in alto | `elbow.upMin` = 160° | Non hai esteso le braccia |
+| | | schiena in linea | `body.maxSagDeg` = 20° | Schiena troppo inarcata |
+| | | bacino non troppo alto | `body.maxPikeDeg` = 25° | Bacino troppo alto |
+| Squat | di fronte | ginocchio in basso | `SQUAT_CONFIG.knee.depthMax` = 100° | Non sei sceso abbastanza |
+| | | di nuovo in piedi | `knee.upMin` = 160° | Non sei tornato in piedi |
+| | | ginocchia non verso l'interno | `form.maxKneeIn` = 0,25 | Le ginocchia cedono verso l'interno |
+| Addominali | di fianco | busto sollevato | `SITUP_CONFIG.torso.liftMin` = 40° | Non ti sei sollevato abbastanza |
+| | | di nuovo giù | `torso.restMax` = 15° | Non sei tornato giù |
+
+Il **plank** non conta ripetizioni ma secondi: il cronometro parte dopo 1 s con il corpo in linea
+(spalla-anca-caviglia) e **si ferma** se il bacino cala (`body.maxSagDeg` = 15°) o sale
+(`body.maxPikeDeg` = 20°) per più di `timer.graceMs` (0,6 s). Con `timer.penaltySec` > 0 ogni
+cedimento toglie anche qualche secondo dal totale (di default 0: il cronometro si limita a fermarsi).
+
+Note utili: nello squat con il telefono di fianco la profondità si conta ma le ginocchia non si
+possono controllare. Gli esercizi a terra funzionano meglio con il telefono in orizzontale
+(la PWA non blocca l'orientamento).
+
+## Test
+
+```powershell
+npm test
+```
+
+Verificano macchina a stati, cronometro e rilevatori con sequenze di angoli e pose simulate
+(ripetizioni valide e scartate, tremolio, persona che sparisce, soglie al limite...). Le soglie
+usate nei test sono fisse (`simulate.ts`), quindi regolare `config.ts` non li rompe.
+
+I test del database (`supabase/tests/`) eseguono lo **schema SQL reale** su un Postgres locale (PGlite) che
+imita Supabase, e provano anche a barare: scrivere punti a mano, leggere dati altrui, chiamare funzioni
+interne, ecc. Non servono né account né rete.
+
+## Cambiare i colori
+
+Modifica solo [src/theme.ts](src/theme.ts). I valori diventano variabili CSS
+(`--bg`, `--accent`, ...) e alimentano anche manifest e barra del browser.
+Le icone in `public/icons/` sono immagini PNG: se cambi molto i colori vanno rifatte.

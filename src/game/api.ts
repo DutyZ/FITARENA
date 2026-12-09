@@ -1,0 +1,125 @@
+import { requireClient } from '../lib/supabase.ts'
+import type {
+  ExerciseRule,
+  Friend,
+  FriendRequestResult,
+  LeaderRow,
+  MyStats,
+  Period,
+  Recap,
+  RecapPeriod,
+  SubmitResult,
+  WorkoutRow,
+} from './types.ts'
+
+/** Errore dell'API con un messaggio già pronto da mostrare all'utente. */
+export class GameApiError extends Error {
+  readonly code: string
+
+  constructor(code: string, cause?: unknown) {
+    super(messageFor(code), { cause })
+    this.name = 'GameApiError'
+    this.code = code
+  }
+}
+
+const MESSAGES: Record<string, string> = {
+  not_authenticated: 'Devi accedere per farlo.',
+  unknown_exercise: 'Esercizio non riconosciuto.',
+  invalid_values: 'Valori non validi: l’allenamento non è stato salvato.',
+  empty_workout: 'Non c’è nulla da salvare.',
+  too_many_reps: 'Troppe ripetizioni in un solo allenamento: salva più spesso.',
+  too_long: 'Allenamento troppo lungo per essere salvato.',
+  rate_limited: 'Hai salvato troppi allenamenti in poco tempo. Riprova tra un po’.',
+  invalid_period: 'Periodo non valido.',
+  supabase_not_configured: 'Supabase non è configurato (vedi docs/SUPABASE.md).',
+}
+
+function messageFor(code: string): string {
+  return MESSAGES[code] ?? 'Qualcosa è andato storto. Controlla la connessione e riprova.'
+}
+
+/** Il codice di errore: i messaggi delle funzioni SQL sono proprio i codici (es. "rate_limited"). */
+function codeOf(error: { message?: string }): string {
+  const message = error.message ?? ''
+  return message in MESSAGES ? message : /fetch|network|failed/i.test(message) ? 'network' : 'unknown'
+}
+
+async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
+  const { data, error } = await requireClient().rpc(fn, args)
+  if (error) throw new GameApiError(codeOf(error), error)
+  return data as T
+}
+
+// ───────────── Regole e salvataggio ─────────────
+
+export async function fetchExerciseRules(): Promise<ExerciseRule[]> {
+  const { data, error } = await requireClient().from('exercise_rules').select('*')
+  if (error) throw new GameApiError(codeOf(error), error)
+  return data as ExerciseRule[]
+}
+
+/** Salva un allenamento. I punti NON si passano: li calcola il database. */
+export function submitWorkout(exercise: string, validReps: number, rejectedReps: number, seconds: number): Promise<SubmitResult> {
+  return rpc<SubmitResult>('submit_workout', {
+    p_exercise: exercise,
+    p_valid_reps: validReps,
+    p_rejected_reps: rejectedReps,
+    p_seconds: seconds,
+  })
+}
+
+// ───────────── Statistiche, classifiche, recap ─────────────
+
+export const fetchMyStats = () => rpc<MyStats>('my_stats')
+export const fetchLeaderboard = (period: Period) => rpc<LeaderRow[]>('leaderboard', { p_period: period })
+export const fetchRecap = (period: RecapPeriod, offset: number) => rpc<Recap>('recap', { p_period: period, p_offset: offset })
+
+export async function fetchRecentWorkouts(limit = 15): Promise<WorkoutRow[]> {
+  const { data, error } = await requireClient()
+    .from('workouts')
+    .select('id, exercise, valid_reps, rejected_reps, seconds, points, created_at')
+    .order('created_at', { ascending: false })
+    .limit(limit)
+  if (error) throw new GameApiError(codeOf(error), error)
+  return data as WorkoutRow[]
+}
+
+// ───────────── Amici ─────────────
+
+export const listFriends = () => rpc<Friend[]>('list_friends')
+
+export async function sendFriendRequest(username: string): Promise<FriendRequestResult> {
+  const r = await rpc<{ result: FriendRequestResult }>('send_friend_request', { p_username: username })
+  return r.result
+}
+
+export const respondFriendRequest = (friendshipId: string, accept: boolean) =>
+  rpc<null>('respond_friend_request', { p_id: friendshipId, p_accept: accept })
+
+export const removeFriend = (friendshipId: string) => rpc<null>('remove_friend', { p_id: friendshipId })
+
+// ───────────── Profilo ─────────────
+
+export async function fetchMyProfile(): Promise<{ username: string; display_name: string }> {
+  const client = requireClient()
+  const { data: userData } = await client.auth.getUser()
+  const id = userData.user?.id
+  if (!id) throw new GameApiError('not_authenticated')
+  const { data, error } = await client.from('profiles').select('username, display_name').eq('id', id).single()
+  if (error) throw new GameApiError(codeOf(error), error)
+  return data as { username: string; display_name: string }
+}
+
+export async function updateDisplayName(displayName: string): Promise<void> {
+  const client = requireClient()
+  const { data: userData } = await client.auth.getUser()
+  const id = userData.user?.id
+  if (!id) throw new GameApiError('not_authenticated')
+  const { error } = await client.from('profiles').update({ display_name: displayName.trim() }).eq('id', id)
+  if (error) throw new GameApiError(codeOf(error), error)
+}
+
+export async function isUsernameAvailable(username: string): Promise<boolean> {
+  return rpc<boolean>('username_available', { p_username: username })
+}
