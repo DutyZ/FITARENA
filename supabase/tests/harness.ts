@@ -45,6 +45,7 @@ export async function createDb(): Promise<Db> {
   const db = new PGlite()
   await db.exec(SUPABASE_STUBS)
   await db.exec(readFileSync(join(root, 'schema.sql'), 'utf8'))
+  await db.exec(readFileSync(join(root, 'fitness.sql'), 'utf8'))
   await db.exec(readFileSync(join(root, 'game_rules.sql'), 'utf8'))
   return db
 }

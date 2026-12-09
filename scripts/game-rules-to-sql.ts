@@ -10,11 +10,12 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const gamePath = join(root, 'GAME.md')
 const sqlPath = join(root, 'supabase', 'game_rules.sql')
 const schemaPath = join(root, 'supabase', 'schema.sql')
+const fitnessPath = join(root, 'supabase', 'fitness.sql')
 const setupPath = join(root, 'supabase', 'setup.sql')
 
 try {
   const sql = rulesToSql(parseGameRules(readFileSync(gamePath, 'utf8')))
-  const setup = buildSetupSql(readFileSync(schemaPath, 'utf8'), sql)
+  const setup = buildSetupSql(readFileSync(schemaPath, 'utf8'), readFileSync(fitnessPath, 'utf8'), sql)
   const read = (path: string) => {
     try {
       return readFileSync(path, 'utf8')

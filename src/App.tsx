@@ -5,12 +5,15 @@ import Allenamento from './screens/Allenamento.tsx'
 import AuthScreen from './screens/AuthScreen.tsx'
 import Classifica, { type ClassificaView } from './screens/Classifica.tsx'
 import Home from './screens/Home.tsx'
+import Piano from './screens/Piano.tsx'
+import type { ExerciseId } from './exercises/index.ts'
 import Profilo from './screens/Profilo.tsx'
 import SetupScreen from './screens/SetupScreen.tsx'
 
 export default function App() {
   const { status } = useAuth()
   const [tab, setTab] = useState<TabId>('home')
+  const [exercise, setExercise] = useState<ExerciseId>('pushup')
   const [classificaView, setClassificaView] = useState<ClassificaView>('board')
   // Senza .env si può comunque provare l'allenamento (senza salvare)
   const [guest, setGuest] = useState(false)
@@ -40,7 +43,15 @@ export default function App() {
             }}
           />
         )}
-        {tab === 'allenamento' && <Allenamento />}
+        {tab === 'allenamento' && <Allenamento exercise={exercise} onExerciseChange={setExercise} />}
+        {tab === 'piano' && (
+          <Piano
+            onStart={(e) => {
+              setExercise(e)
+              setTab('allenamento')
+            }}
+          />
+        )}
         {tab === 'classifica' && <Classifica view={classificaView} onViewChange={setClassificaView} />}
         {tab === 'profilo' && <Profilo />}
       </main>

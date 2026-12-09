@@ -30,3 +30,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# CLI di Supabase: file temporanei locali
+supabase/.temp
+supabase/.branches

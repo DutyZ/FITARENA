@@ -32,8 +32,11 @@ da copiare in un file `.env` (che **non va mai committato**: è già escluso da 
 
    Se vedi questa riga, tabelle, regole di sicurezza, funzioni, punteggi, livelli e badge sono installati. Niente altro da fare qui.
 
-Il file si può rieseguire senza problemi. Contiene due cose generate in automatico: lo schema
-([`schema.sql`](../supabase/schema.sql)) e le regole del gioco di [GAME.md](../GAME.md)
+> **Hai già installato il database in passato?** Quando l'app riceve nuove funzioni (es. Piano e pasti) basta
+> incollare di nuovo **tutto** `setup.sql` e premere Run: non cancella i dati esistenti.
+
+Il file si può rieseguire senza problemi. Contiene tre cose generate in automatico: lo schema
+([`schema.sql`](../supabase/schema.sql)), i dati personali di corpo e pasti ([`fitness.sql`](../supabase/fitness.sql)) e le regole del gioco di [GAME.md](../GAME.md)
 ([`game_rules.sql`](../supabase/game_rules.sql)). Se cambi le regole non devi reinstallare tutto: vedi il passo 6.
 
 **Controllo (facoltativo):** in **Table Editor** devi vedere le tabelle `profiles`, `friendships`, `workouts`,

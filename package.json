@@ -19,6 +19,7 @@
     "test:watch": "vitest",
     "preview": "vite preview",
     "check:pwa": "node scripts/check-pwa.ts",
+    "try:meal": "node scripts/try-meal.ts",
     "verify": "npm run game:check && tsc -b && npm run lint && npm test && npm run build && npm run check:pwa"
   },
   "dependencies": {

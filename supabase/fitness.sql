@@ -1,0 +1,288 @@
+-- ════════════════════════════════════════════════════════════════════════════
+-- FitArena — dati personali: corpo, obiettivo, peso e pasti
+--
+-- Come usarlo: di solito NON serve a mano: è già dentro supabase/setup.sql (il file unico).
+-- Se vuoi eseguirlo da solo: SQL Editor → incolla → Run (dopo schema.sql). Si può rieseguire senza danni.
+--
+-- Privacy: sono dati di salute, quindi restano PRIVATI.
+--  • Nessuna tabella è leggibile o scrivibile direttamente dall'app: tutto passa da funzioni qui sotto,
+--    che lavorano solo sui dati di chi è collegato (auth.uid()).
+--  • Gli amici NON vedono mai peso, calorie o pasti: nessuna funzione di classifica/recap li legge.
+--  • Le foto dei piatti NON vengono salvate: si salvano solo nome, calorie e quantità.
+-- ════════════════════════════════════════════════════════════════════════════
+
+-- ───────────────────────── 1. Tabelle ─────────────────────────
+
+create table if not exists public.body_profiles (
+  user_id              uuid primary key references public.profiles (id) on delete cascade,
+  sex                  text not null check (sex in ('male', 'female')),
+  -- Si salva l'anno di nascita (non l'età) così il dato non invecchia
+  birth_year           int  not null check (birth_year between 1900 and 2100),
+  height_cm            numeric(4,1) not null check (height_cm between 120 and 230),
+  weight_kg            numeric(4,1) not null check (weight_kg between 35 and 250),
+  target_weight_kg     numeric(4,1) not null check (target_weight_kg between 35 and 250),
+  activity             text not null check (activity in ('sedentary', 'light', 'moderate', 'active')),
+  level                text not null check (level in ('beginner', 'intermediate', 'advanced')),
+  workout_days         int  not null check (workout_days between 1 and 6),
+  pace                 text not null check (pace in ('gentle', 'normal', 'fast')),
+  cheat_meals_per_week int  not null default 0 check (cheat_meals_per_week between 0 and 7),
+  cheat_extra_kcal     int  not null default 600 check (cheat_extra_kcal between 100 and 2000),
+  plan_started_at      date not null,
+  updated_at           timestamptz not null default now()
+);
+
+create table if not exists public.weight_log (
+  user_id   uuid not null references public.profiles (id) on delete cascade,
+  day       date not null,
+  weight_kg numeric(4,1) not null check (weight_kg between 35 and 250),
+  primary key (user_id, day)
+);
+
+create table if not exists public.meals (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references public.profiles (id) on delete cascade,
+  day        date not null,
+  name       text not null check (char_length(name) between 1 and 120),
+  kcal       int  not null check (kcal between 0 and 5000),
+  grams      int  check (grams is null or grams between 1 and 5000),
+  protein_g  int  check (protein_g is null or protein_g between 0 and 500),
+  carbs_g    int  check (carbs_g is null or carbs_g between 0 and 1000),
+  fat_g      int  check (fat_g is null or fat_g between 0 and 500),
+  source     text not null check (source in ('photo', 'manual')),
+  -- Ingredienti stimati dall'IA: [{ "name": "riso", "grams": 180, "kcal": 230 }, ...]
+  items      jsonb not null default '[]'::jsonb check (jsonb_typeof(items) = 'array' and jsonb_array_length(items) <= 20),
+  created_at timestamptz not null default now()
+);
+create index if not exists meals_user_day on public.meals (user_id, day);
+
+-- Ogni analisi di una foto costa soldi (chiamata all'IA): le contiamo per limitarle
+create table if not exists public.ai_requests (
+  id         bigint generated always as identity primary key,
+  user_id    uuid not null references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+create index if not exists ai_requests_user_time on public.ai_requests (user_id, created_at desc);
+
+alter table public.body_profiles enable row level security;
+alter table public.weight_log    enable row level security;
+alter table public.meals         enable row level security;
+alter table public.ai_requests   enable row level security;
+-- Nessuna policy e nessun permesso: l'app non tocca le tabelle, usa solo le funzioni
+revoke all on public.body_profiles, public.weight_log, public.meals, public.ai_requests from anon, authenticated;
+
+-- ───────────────────────── 2. Corpo e obiettivo ─────────────────────────
+
+create or replace function public.save_body_profile(
+  p_sex text, p_age int, p_height_cm numeric, p_weight_kg numeric, p_target_kg numeric,
+  p_activity text, p_level text, p_workout_days int, p_pace text,
+  p_cheat_meals int, p_cheat_extra_kcal int
+) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  uid uuid := auth.uid();
+  today date := public.today_local();
+  this_year int := extract(year from public.today_local())::int;
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+
+  if p_sex is null or p_age is null or p_height_cm is null or p_weight_kg is null or p_target_kg is null
+     or p_activity is null or p_level is null or p_workout_days is null or p_pace is null
+     or p_cheat_meals is null or p_cheat_extra_kcal is null
+     or p_sex not in ('male', 'female')
+     or p_age not between 14 and 90
+     or p_height_cm not between 120 and 230
+     or p_weight_kg not between 35 and 250
+     or p_target_kg not between 35 and 250
+     or p_activity not in ('sedentary', 'light', 'moderate', 'active')
+     or p_level not in ('beginner', 'intermediate', 'advanced')
+     or p_workout_days not between 1 and 6
+     or p_pace not in ('gentle', 'normal', 'fast')
+     or p_cheat_meals not between 0 and 7
+     or p_cheat_extra_kcal not between 100 and 2000 then
+    raise exception 'invalid_profile';
+  end if;
+
+  -- Obiettivo troppo basso: indice di massa corporea sotto 18,5
+  if p_target_kg < p_weight_kg and p_target_kg / power(p_height_cm / 100.0, 2) < 18.5 then
+    raise exception 'target_too_low';
+  end if;
+
+  insert into public.body_profiles as b (
+    user_id, sex, birth_year, height_cm, weight_kg, target_weight_kg, activity, level,
+    workout_days, pace, cheat_meals_per_week, cheat_extra_kcal, plan_started_at
+  ) values (
+    uid, p_sex, this_year - p_age, p_height_cm, p_weight_kg, p_target_kg, p_activity, p_level,
+    p_workout_days, p_pace, p_cheat_meals, p_cheat_extra_kcal, today
+  )
+  on conflict (user_id) do update set
+    sex = excluded.sex, birth_year = excluded.birth_year, height_cm = excluded.height_cm,
+    weight_kg = excluded.weight_kg, target_weight_kg = excluded.target_weight_kg,
+    activity = excluded.activity, level = excluded.level, workout_days = excluded.workout_days,
+    pace = excluded.pace, cheat_meals_per_week = excluded.cheat_meals_per_week,
+    cheat_extra_kcal = excluded.cheat_extra_kcal, updated_at = now();
+
+  -- Il peso di oggi entra nello storico
+  insert into public.weight_log (user_id, day, weight_kg) values (uid, today, p_weight_kg)
+  on conflict (user_id, day) do update set weight_kg = excluded.weight_kg;
+
+  return public.get_body_profile();
+end
+$$;
+
+-- Il mio profilo, con l'età calcolata dall'anno di nascita (null se non l'ho ancora compilato)
+create or replace function public.get_body_profile() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  uid uuid := auth.uid();
+  b public.body_profiles%rowtype;
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  select * into b from public.body_profiles where user_id = uid;
+  if not found then return null; end if;
+  return jsonb_build_object(
+    'sex', b.sex,
+    'age', extract(year from public.today_local())::int - b.birth_year,
+    'height_cm', b.height_cm,
+    'weight_kg', b.weight_kg,
+    'target_weight_kg', b.target_weight_kg,
+    'activity', b.activity,
+    'level', b.level,
+    'workout_days', b.workout_days,
+    'pace', b.pace,
+    'cheat_meals_per_week', b.cheat_meals_per_week,
+    'cheat_extra_kcal', b.cheat_extra_kcal,
+    'plan_started_at', b.plan_started_at
+  );
+end
+$$;
+
+-- Registra il peso di oggi (aggiorna anche il peso "attuale" del profilo, se già compilato)
+create or replace function public.log_weight(p_weight_kg numeric) returns void
+language plpgsql security definer set search_path = public as $$
+declare uid uuid := auth.uid();
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  if p_weight_kg is null or p_weight_kg not between 35 and 250 then raise exception 'invalid_values'; end if;
+
+  insert into public.weight_log (user_id, day, weight_kg) values (uid, public.today_local(), p_weight_kg)
+  on conflict (user_id, day) do update set weight_kg = excluded.weight_kg;
+
+  update public.body_profiles set weight_kg = p_weight_kg, updated_at = now() where user_id = uid;
+end
+$$;
+
+-- Storico del peso, dal più vecchio al più recente
+create or replace function public.weight_history(p_days int default 180)
+returns table (day date, weight_kg numeric)
+language plpgsql stable security definer set search_path = public as $$
+declare uid uuid := auth.uid();
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  return query
+    select w.day, w.weight_kg from public.weight_log w
+    where w.user_id = uid and w.day >= public.today_local() - greatest(1, least(coalesce(p_days, 180), 3650))
+    order by w.day;
+end
+$$;
+
+-- ───────────────────────── 3. Pasti ─────────────────────────
+
+create or replace function public.add_meal(
+  p_name text, p_kcal int, p_grams int, p_protein int, p_carbs int, p_fat int, p_source text, p_items jsonb
+) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  uid uuid := auth.uid();
+  today date := public.today_local();
+  mid uuid;
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  if p_name is null or char_length(trim(p_name)) not between 1 and 120
+     or p_kcal is null or p_kcal not between 0 and 5000
+     or p_source is null or p_source not in ('photo', 'manual')
+     or (p_grams is not null and p_grams not between 1 and 5000)
+     or (p_protein is not null and p_protein not between 0 and 500)
+     or (p_carbs is not null and p_carbs not between 0 and 1000)
+     or (p_fat is not null and p_fat not between 0 and 500)
+     or (p_items is not null and (jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) > 20)) then
+    raise exception 'invalid_values';
+  end if;
+
+  if (select count(*) from public.meals m where m.user_id = uid and m.day = today)
+     >= public.setting_int('max_meals_per_day', 30) then
+    raise exception 'too_many_meals';
+  end if;
+
+  insert into public.meals (user_id, day, name, kcal, grams, protein_g, carbs_g, fat_g, source, items)
+  values (uid, today, trim(p_name), p_kcal, p_grams, p_protein, p_carbs, p_fat, p_source, coalesce(p_items, '[]'::jsonb))
+  returning id into mid;
+
+  return jsonb_build_object('id', mid, 'day', today);
+end
+$$;
+
+-- I pasti di un giorno (oggi se non indico nulla) con il totale delle calorie
+create or replace function public.list_meals(p_day date default null) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  uid uuid := auth.uid();
+  d date := coalesce(p_day, public.today_local());
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  return jsonb_build_object(
+    'day', d,
+    'total_kcal', coalesce((select sum(m.kcal) from public.meals m where m.user_id = uid and m.day = d), 0)::int,
+    'meals', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', m.id, 'name', m.name, 'kcal', m.kcal, 'grams', m.grams, 'protein_g', m.protein_g,
+        'carbs_g', m.carbs_g, 'fat_g', m.fat_g, 'source', m.source, 'items', m.items, 'created_at', m.created_at
+      ) order by m.created_at)
+      from public.meals m where m.user_id = uid and m.day = d
+    ), '[]'::jsonb)
+  );
+end
+$$;
+
+create or replace function public.delete_meal(p_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare uid uuid := auth.uid();
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  delete from public.meals where id = p_id and user_id = uid;
+end
+$$;
+
+-- ───────────────────────── 4. Limite alle analisi con l'IA ─────────────────────────
+
+-- La chiama la funzione che analizza la foto, PRIMA di spendere: se hai superato il limite, errore.
+create or replace function public.consume_ai_quota() returns void
+language plpgsql security definer set search_path = public as $$
+declare uid uuid := auth.uid();
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  if (select count(*) from public.ai_requests r where r.user_id = uid and r.created_at > now() - interval '1 hour')
+       >= public.setting_int('max_ai_requests_per_hour', 20)
+     or (select count(*) from public.ai_requests r where r.user_id = uid and r.created_at > now() - interval '1 day')
+       >= public.setting_int('max_ai_requests_per_day', 60) then
+    raise exception 'ai_rate_limited';
+  end if;
+  insert into public.ai_requests (user_id) values (uid);
+end
+$$;
+
+-- ───────────────────────── 5. Permessi ─────────────────────────
+-- Le funzioni nuove nascono chiuse; riapro solo quelle che l'app deve chiamare.
+
+revoke execute on function
+  public.save_body_profile(text, int, numeric, numeric, numeric, text, text, int, text, int, int),
+  public.get_body_profile(), public.log_weight(numeric), public.weight_history(int),
+  public.add_meal(text, int, int, int, int, int, text, jsonb), public.list_meals(date),
+  public.delete_meal(uuid), public.consume_ai_quota()
+from public, anon, authenticated;
+
+grant execute on function
+  public.save_body_profile(text, int, numeric, numeric, numeric, text, text, int, text, int, int),
+  public.get_body_profile(), public.log_weight(numeric), public.weight_history(int),
+  public.add_meal(text, int, int, int, int, int, text, jsonb), public.list_meals(date),
+  public.delete_meal(uuid), public.consume_ai_quota()
+to authenticated;

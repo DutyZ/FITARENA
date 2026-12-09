@@ -20,19 +20,11 @@ export const LM = {
   RIGHT_FOOT_INDEX: 32,
 } as const
 
-/** Linee dello scheletro da disegnare (solo corpo, senza i dettagli del viso). */
-export const BODY_CONNECTIONS: readonly (readonly [number, number])[] = [
-  [11, 12], // spalle
-  [11, 13], [13, 15], // braccio sinistro
-  [12, 14], [14, 16], // braccio destro
-  [11, 23], [12, 24], [23, 24], // busto
-  [23, 25], [25, 27], // gamba sinistra
-  [24, 26], [26, 28], // gamba destra
-  [27, 29], [29, 31], [27, 31], // piede sinistro
-  [28, 30], [30, 32], [28, 32], // piede destro
-]
+export type Side = 'left' | 'right'
+export type JointName = 'shoulder' | 'elbow' | 'wrist' | 'hip' | 'knee' | 'ankle'
 
-/** Punti da disegnare: naso + tutto il corpo (11..32, esclusi i dettagli delle mani). */
-export const BODY_POINTS: readonly number[] = [
-  0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32,
-]
+/** Indice MediaPipe di ogni articolazione, per lato del corpo. */
+export const JOINT_INDEX: Record<Side, Record<JointName, number>> = {
+  left: { shoulder: 11, elbow: 13, wrist: 15, hip: 23, knee: 25, ankle: 27 },
+  right: { shoulder: 12, elbow: 14, wrist: 16, hip: 24, knee: 26, ankle: 28 },
+}

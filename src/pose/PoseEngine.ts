@@ -9,7 +9,7 @@ import {
   type Analysis,
   type LightState,
 } from './analysis.ts'
-import { drawPose, type DrawColors } from './draw.ts'
+import { SkeletonPainter, type DrawColors, type SkeletonPlan } from './draw.ts'
 
 /** Dati di un singolo frame: è quello che useranno gli esercizi per contare le ripetizioni. */
 export interface PoseFrame {
@@ -35,6 +35,8 @@ export interface PoseEngineOptions {
   canvas: HTMLCanvasElement
   landmarker: PoseLandmarker
   colors: DrawColors
+  /** Quali punti del corpo disegnare (dipende dall'esercizio). */
+  skeleton: SkeletonPlan
   /** Chiamata a ogni frame elaborato. */
   onFrame?: (frame: PoseFrame) => void
   /** Chiamata solo quando l'analisi (inquadratura/luce) cambia davvero. */
@@ -57,6 +59,7 @@ const STABLE_FRAMES = 6
 export class PoseEngine {
   private readonly opts: PoseEngineOptions
   private readonly ctx: CanvasRenderingContext2D
+  private readonly painter: SkeletonPainter
   private readonly brightnessMeter = new BrightnessMeter()
   private readonly stabilizer = new Stabilizer<Analysis>(STABLE_FRAMES, analysisKey)
 
@@ -80,6 +83,7 @@ export class PoseEngine {
   constructor(opts: PoseEngineOptions) {
     this.opts = opts
     this.ctx = opts.canvas.getContext('2d')!
+    this.painter = new SkeletonPainter(opts.skeleton)
   }
 
   start() {
@@ -143,7 +147,7 @@ export class PoseEngine {
     const landmarks = result.landmarks[0] ?? null
     const worldLandmarks = result.worldLandmarks[0] ?? null
 
-    drawPose(this.ctx, landmarks, colors)
+    this.painter.draw(this.ctx, landmarks, colors)
     this.updateAnalysis(landmarks, t0)
     this.opts.onFrame?.({ landmarks, worldLandmarks, timestamp, inferenceMs })
     this.updateStats(inferenceMs)

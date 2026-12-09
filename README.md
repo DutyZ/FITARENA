@@ -68,7 +68,8 @@ src/
     analysis.ts       corpo intero? luce sufficiente?
     camera.ts         apertura telecamera frontale e tipi di errore
     landmarker.ts     caricamento del modello (GPU, con ripiego su CPU)
-    draw.ts, landmarks.ts
+    draw.ts, skeletons.ts   scheletro semplificato: per ogni esercizio solo i punti che misura (lista in skeletons.ts)
+    landmarks.ts
 public/icons/       icone della PWA
 public/models/      pose_landmarker_lite.task (modello MediaPipe, ~6 MB)
 public/mediapipe/   file wasm, copiati da node_modules dopo `npm install` (non in git)
@@ -118,15 +119,37 @@ src/
   lib/supabase.ts       client Supabase (legge .env)
   auth/                 accesso e registrazione (context.ts, AuthProvider.tsx, validation.ts)
   game/                 chiamate al database (api.ts), calcoli puri (scoring.ts, workoutPayload.ts), tipi
-  screens/              Home (serie/livello), Classifica (+ Podio, Recap, amici), Profilo (statistiche, badge)
+  screens/              Home (serie/livello), Piano (scheda, calorie, pasti), Classifica (+ Podio, Recap, amici), Profilo
+  plan/                 calcoli del Piano senza React: body.ts (calorie, sgarri, tempi), workoutPlan.ts (scheda), api.ts
+  meal/                 riduzione della foto prima dell'invio
   components/           ... + Podium, CelebrationOverlay (festa livello/badge), Confetti, Logo
 supabase/
-  setup.sql             UNICO file da incollare in Supabase (schema + regole), generato
-  schema.sql            tabelle, sicurezza (RLS) e funzioni
+  setup.sql             UNICO file da incollare in Supabase (schema + fitness + regole), generato
+  schema.sql            tabelle, sicurezza (RLS) e funzioni del gioco
+  fitness.sql           dati privati: corpo, peso, pasti (solo tramite funzioni)
+  functions/            analyze-meal (foto → calorie con Gemini), parte testabile in _shared/
   game_rules.sql        regole di gioco generate da GAME.md
   tests/                test del database su un Postgres locale (PGlite) con lo schema reale
 scripts/                generatore SQL da GAME.md
 ```
+
+## Piano: scheda, calorie e foto dei piatti
+
+Nella schermata **Piano** inserisci età, altezza, peso e **peso obiettivo** (più livello, giorni di allenamento, ritmo e
+quanti sgarri a settimana). L'app calcola:
+
+- la **scheda** della settimana (giorni, esercizi, serie e ripetizioni; il carico cresce ogni settimana per 4 settimane);
+- le **calorie al giorno** per arrivare all'obiettivo (formula di Mifflin-St Jeor, con limiti di sicurezza: mai sotto
+  1200/1500 kcal, deficit mai oltre il 25%; sotto i 18 anni solo mantenimento);
+- il **tempo stimato** per arrivarci, **con gli sgarri**: confronta 0-4 sgarri a settimana e dice di quanto si allunga il
+  traguardo e quante calorie togliere negli altri giorni per non perdere tempo;
+- il **registro del peso** con grafico verso l'obiettivo;
+- i **pasti**: fotografa il piatto e Gemini (Google, piano gratuito) stima cosa c'è e le calorie; confermi con "È questo che hai mangiato?" oppure
+  correggi a parole (*"è risotto al formaggio"*) e ricalcola. Da attivare con [docs/FOTO-PASTI.md](docs/FOTO-PASTI.md).
+
+Sono dati di salute, quindi **privati** (nessun amico li vede) e le foto **non vengono salvate**. I calcoli sono in
+`src/plan/` (funzioni pure, con test); tutte le costanti (calorie per kg, minimi, ritmi) sono in `src/plan/body.ts`.
+Sono stime orientative, non consigli medici.
 
 ## Come vengono contati gli esercizi
 

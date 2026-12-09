@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   CameraError,
+  DEFAULT_SKELETON,
   loadPoseLandmarker,
   openFrontCamera,
   PoseEngine,
+  SKELETONS,
   stopStream,
   type Analysis,
   type BodyPart,
@@ -257,6 +259,7 @@ export default function PoseCamera({ exerciseId }: { exerciseId: ExerciseId }) {
       canvas,
       landmarker: loaded.landmarker,
       colors: { line: cssVar('--accent'), point: cssVar('--text') },
+      skeleton: SKELETONS[exerciseId] ?? DEFAULT_SKELETON,
       onFrame: (frame) => {
         const s = detector.update(frame)
         buzz(s, published)
@@ -279,7 +282,7 @@ export default function PoseCamera({ exerciseId }: { exerciseId: ExerciseId }) {
     stoppedAtRef.current = null
     engine.start()
     setPhase('running')
-  }, [exercise, fail, stop])
+  }, [exercise, exerciseId, fail, stop])
 
   const running = phase === 'running'
 

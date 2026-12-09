@@ -185,10 +185,10 @@ export function rulesToSql(r: GameRules): string {
 }
 
 /**
- * UN SOLO file da incollare nell'SQL Editor di Supabase: schema + sicurezza + funzioni + regole di gioco.
+ * UN SOLO file da incollare nell'SQL Editor di Supabase: schema + sicurezza + funzioni + dati personali (corpo, pasti) + regole di gioco.
  * Niente begin/commit (l'editor esegue già tutto insieme) e, in fondo, una riga di controllo con i conteggi.
  */
-export function buildSetupSql(schemaSql: string, rulesSql: string): string {
+export function buildSetupSql(schemaSql: string, fitnessSql: string, rulesSql: string): string {
   const rules = rulesSql
     .replace(/^begin;\r?\n/m, '')
     .replace(/^commit;\r?\n?/m, '')
@@ -199,11 +199,13 @@ export function buildSetupSql(schemaSql: string, rulesSql: string): string {
     '--',
     '-- Come usarlo: Supabase → SQL Editor → New query → incolla TUTTO → Run.',
     '-- Alla fine deve comparire una riga con: esercizi = 4, livelli = 10, badge = 16 (o più, se ne hai aggiunti).',
-    '-- Si può rieseguire senza danni. File GENERATO (schema.sql + regole di GAME.md): non modificarlo a mano,',
+    '-- Si può rieseguire senza danni. File GENERATO (schema.sql + fitness.sql + regole di GAME.md): non modificarlo a mano,',
     '-- rigeneralo con `npm run game:sql`.',
     '-- ════════════════════════════════════════════════════════════════════════════',
     '',
     schemaSql.trim(),
+    '',
+    fitnessSql.trim(),
     '',
     rules,
     '',

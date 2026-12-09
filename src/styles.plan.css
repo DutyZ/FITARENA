@@ -1,0 +1,374 @@
+/* Piano: dati del corpo, scheda, calorie, pasti. I colori vengono da src/theme.ts (variabili --accent, ...). */
+
+/* Riga di pulsanti di pari larghezza (la .btn-row di base dà il doppio spazio al secondo) */
+.btn-row--even {
+  grid-template-columns: 1fr 1fr;
+}
+
+/* ───── Modulo ───── */
+.form__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.field__unit {
+  font-style: normal;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.field__error {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+select {
+  width: 100%;
+  min-width: 0;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+}
+
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* I pulsanti "radio" a segmenti vanno a capo se sono tanti */
+.field .seg--small {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+}
+
+/* ───── Scheda ───── */
+.plan__head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.plan__head small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.plan__head strong {
+  font-size: 2rem;
+  line-height: 1;
+  color: var(--accent);
+}
+
+.plan__head strong span {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.plan__head .muted {
+  flex: 1;
+}
+
+.planday header {
+  margin-bottom: 8px;
+}
+
+.planday h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+
+.planday header small {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.planday--today {
+  border-color: var(--accent);
+}
+
+.planday__badge {
+  padding: 2px 8px;
+  background: var(--accent);
+  border-radius: 999px;
+  color: var(--accent-text);
+  font-size: 0.65rem;
+  letter-spacing: 0.06em;
+}
+
+.planday ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.planday li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--border);
+}
+
+.planday li strong {
+  display: block;
+}
+
+.planday li small {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.tips {
+  margin: 0 0 8px;
+  padding-left: 18px;
+  font-size: 0.9rem;
+}
+
+.tips li + li {
+  margin-top: 6px;
+}
+
+/* ───── Calorie ───── */
+.kcal small {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.kcal__big {
+  display: block;
+  margin: 4px 0 10px;
+  color: var(--accent);
+  font-size: 2.6rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.kcal__big span {
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.kcal__facts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 0 0 10px;
+}
+
+.kcal__facts div {
+  padding: 8px 10px;
+  background: var(--surface2);
+  border-radius: 12px;
+}
+
+.kcal__facts dt {
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.kcal__facts dd {
+  margin: 2px 0 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.kcal__eta {
+  margin: 0;
+}
+
+.kcal__warning {
+  margin: 10px 0 0;
+}
+
+.cheats {
+  margin: 10px 0;
+}
+
+.cheats__result {
+  margin: 0 0 6px;
+}
+
+.cheats__comp {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  background: var(--surface2);
+  border-radius: 12px;
+  font-size: 0.9rem;
+}
+
+.weightform {
+  margin-top: 10px;
+}
+
+.wchart {
+  margin: 0;
+}
+
+.wchart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.wchart__line {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.wchart__dot {
+  fill: var(--accent);
+}
+
+.wchart__target {
+  stroke: var(--text-muted);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+
+.wchart__label {
+  fill: var(--text-muted);
+  font-size: 9px;
+}
+
+.wchart__label--now {
+  fill: var(--text);
+  font-weight: 700;
+}
+
+/* ───── Pasti ───── */
+.meals__total {
+  margin: 0;
+}
+
+.meals__total strong {
+  font-size: 2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.meals__total span {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.bar--over > span {
+  background: var(--danger);
+}
+
+.meals__right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.capture h3 {
+  margin-bottom: 4px;
+}
+
+.capture > * + * {
+  margin-top: 12px;
+}
+
+.capture > .capture__privacy {
+  margin-top: 8px;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.capture__photo {
+  display: block;
+  width: 100%;
+  max-height: 260px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+
+.capture__ask {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.capture__result > * + * {
+  margin-top: 8px;
+}
+
+.capture__name {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.capture__kcal {
+  margin: 0;
+  color: var(--accent);
+  font-size: 2rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.capture__kcal span {
+  font-size: 1rem;
+}
+
+.capture__kcal small {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.capture__macros {
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.capture__items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.88rem;
+}
+
+.capture__items li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 0;
+  border-top: 1px solid var(--border);
+}
+
+.capture__items small {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.capture__manual {
+  padding-top: 4px;
+}

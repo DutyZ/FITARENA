@@ -1,0 +1,152 @@
+// Chiamate al database e all'analisi dei piatti per la parte "Piano" (corpo, peso, pasti).
+import { FunctionsHttpError } from '@supabase/supabase-js'
+import type { MealEstimate } from '../../supabase/functions/_shared/meal.ts'
+import { GameApiError, rpc } from '../game/api.ts'
+import { requireClient } from '../lib/supabase.ts'
+import type { PreparedImage } from '../meal/image.ts'
+import type { BodyProfile } from './body.ts'
+
+export type { MealEstimate }
+
+// ───────────── Corpo e obiettivo ─────────────
+
+interface BodyRow {
+  sex: BodyProfile['sex']
+  age: number
+  height_cm: number
+  weight_kg: number
+  target_weight_kg: number
+  activity: BodyProfile['activity']
+  level: BodyProfile['level']
+  workout_days: number
+  pace: BodyProfile['pace']
+  cheat_meals_per_week: number
+  cheat_extra_kcal: number
+  plan_started_at: string
+}
+
+export interface SavedBody {
+  profile: BodyProfile
+  /** Quando è partita la scheda (serve a sapere a che settimana siamo). */
+  planStartedAt: Date
+}
+
+function fromRow(r: BodyRow): SavedBody {
+  return {
+    profile: {
+      sex: r.sex,
+      age: r.age,
+      heightCm: Number(r.height_cm),
+      weightKg: Number(r.weight_kg),
+      targetWeightKg: Number(r.target_weight_kg),
+      activity: r.activity,
+      level: r.level,
+      workoutDays: r.workout_days,
+      pace: r.pace,
+      cheatMealsPerWeek: r.cheat_meals_per_week,
+      cheatExtraKcal: r.cheat_extra_kcal,
+    },
+    planStartedAt: new Date(`${r.plan_started_at}T00:00:00`),
+  }
+}
+
+/** Il mio profilo; `body: null` se non l'ho ancora compilato (così Loadable non lo scambia per "sto caricando"). */
+export async function fetchBody(): Promise<{ body: SavedBody | null }> {
+  const row = await rpc<BodyRow | null>('get_body_profile')
+  return { body: row ? fromRow(row) : null }
+}
+
+export async function saveBody(p: BodyProfile): Promise<SavedBody> {
+  const row = await rpc<BodyRow>('save_body_profile', {
+    p_sex: p.sex,
+    p_age: p.age,
+    p_height_cm: p.heightCm,
+    p_weight_kg: p.weightKg,
+    p_target_kg: p.targetWeightKg,
+    p_activity: p.activity,
+    p_level: p.level,
+    p_workout_days: p.workoutDays,
+    p_pace: p.pace,
+    p_cheat_meals: p.cheatMealsPerWeek,
+    p_cheat_extra_kcal: p.cheatExtraKcal,
+  })
+  return fromRow(row)
+}
+
+export const logWeight = (kg: number) => rpc<null>('log_weight', { p_weight_kg: kg })
+
+export interface WeightPoint {
+  day: string
+  weight_kg: number
+}
+
+export async function fetchWeightHistory(days = 180): Promise<WeightPoint[]> {
+  const rows = await rpc<{ day: string; weight_kg: number | string }[]>('weight_history', { p_days: days })
+  return rows.map((r) => ({ day: r.day, weight_kg: Number(r.weight_kg) }))
+}
+
+// ───────────── Pasti ─────────────
+
+export interface Meal {
+  id: string
+  name: string
+  kcal: number
+  grams: number | null
+  protein_g: number | null
+  carbs_g: number | null
+  fat_g: number | null
+  source: 'photo' | 'manual'
+  items: { name: string; grams: number; kcal: number }[]
+  created_at: string
+}
+
+export interface MealsDay {
+  day: string
+  total_kcal: number
+  meals: Meal[]
+}
+
+export const fetchMeals = (day?: string) => rpc<MealsDay>('list_meals', { p_day: day ?? null })
+
+export const addMeal = (m: { name: string; kcal: number; grams?: number | null; protein_g?: number | null; carbs_g?: number | null; fat_g?: number | null; source: 'photo' | 'manual'; items?: Meal['items'] }) =>
+  rpc<{ id: string; day: string }>('add_meal', {
+    p_name: m.name,
+    p_kcal: m.kcal,
+    p_grams: m.grams ?? null,
+    p_protein: m.protein_g ?? null,
+    p_carbs: m.carbs_g ?? null,
+    p_fat: m.fat_g ?? null,
+    p_source: m.source,
+    p_items: m.items ?? [],
+  })
+
+export const deleteMeal = (id: string) => rpc<null>('delete_meal', { p_id: id })
+
+// ───────────── Analisi della foto ─────────────
+
+/** Il codice dell'errore dentro la risposta della funzione (es. "ai_rate_limited"). */
+async function functionErrorCode(error: unknown): Promise<string> {
+  if (error instanceof FunctionsHttpError) {
+    try {
+      const body = (await error.context.json()) as { error?: string }
+      if (typeof body.error === 'string') return body.error
+    } catch {
+      // la funzione non c'è (404) o non ha risposto in JSON: vuol dire che non è stata pubblicata
+    }
+    return 'ai_not_configured'
+  }
+  return 'network'
+}
+
+/**
+ * Manda la foto alla funzione di Supabase che la fa guardare a Gemini (Google).
+ * Con `correction` rifà la stima tenendo conto di quello che ha detto l'utente ("è risotto al formaggio").
+ */
+export async function analyzeMeal(image: PreparedImage, correction?: string, previous?: MealEstimate): Promise<MealEstimate> {
+  const { data, error } = await requireClient().functions.invoke<{ meal: MealEstimate }>('analyze-meal', {
+    body: { image: image.base64, mediaType: image.mediaType, correction, previous },
+  })
+  if (error) throw new GameApiError(await functionErrorCode(error), error)
+  if (!data?.meal) throw new GameApiError('ai_failed')
+  return data.meal
+}

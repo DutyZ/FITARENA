@@ -1,0 +1,7 @@
+# Configurazione minima per la CLI di Supabase (serve a pubblicare la funzione che analizza i piatti).
+# Il codice del database NON si pubblica da qui: si incolla supabase/setup.sql nell'SQL Editor.
+project_id = "fitarena"
+
+[functions.analyze-meal]
+# Solo chi ha fatto il login può chiamarla
+verify_jwt = true

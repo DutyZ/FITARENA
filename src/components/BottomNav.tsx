@@ -1,4 +1,4 @@
-export type TabId = 'home' | 'allenamento' | 'classifica' | 'profilo'
+export type TabId = 'home' | 'allenamento' | 'piano' | 'classifica' | 'profilo'
 
 const tabs: { id: TabId; label: string; icon: React.JSX.Element }[] = [
   {
@@ -10,6 +10,11 @@ const tabs: { id: TabId; label: string; icon: React.JSX.Element }[] = [
     id: 'allenamento',
     label: 'Allenamento',
     icon: <path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11" />,
+  },
+  {
+    id: 'piano',
+    label: 'Piano',
+    icon: <path d="M9 4h6M9 4a2 2 0 0 0-2 2H6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-1a2 2 0 0 0-2-2M9 11h6M9 15h4" />,
   },
   {
     id: 'classifica',

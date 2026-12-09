@@ -33,6 +33,16 @@ const MESSAGES: Record<string, string> = {
   rate_limited: 'Hai salvato troppi allenamenti in poco tempo. Riprova tra un po’.',
   invalid_period: 'Periodo non valido.',
   supabase_not_configured: 'Supabase non è configurato (vedi docs/SUPABASE.md).',
+  invalid_profile: 'Qualche dato non è valido: controlla età, altezza e pesi.',
+  target_too_low: 'L’obiettivo di peso è troppo basso per la tua altezza.',
+  too_many_meals: 'Hai già registrato troppi pasti oggi.',
+  ai_rate_limited: 'Hai analizzato troppe foto in poco tempo. Riprova tra un po’.',
+  ai_not_configured: 'L’analisi delle foto non è ancora attivata (vedi docs/FOTO-PASTI.md).',
+  ai_refused: 'Non posso analizzare questa foto.',
+  ai_busy: 'Il servizio è molto richiesto in questo momento. Riprova tra poco.',
+  ai_failed: 'Non sono riuscito ad analizzare la foto. Riprova, magari con più luce.',
+  not_food: 'Nella foto non vedo del cibo. Riprova inquadrando il piatto.',
+  bad_request: 'La foto non è valida. Riprova con un’altra.',
 }
 
 function messageFor(code: string): string {
@@ -40,12 +50,12 @@ function messageFor(code: string): string {
 }
 
 /** Il codice di errore: i messaggi delle funzioni SQL sono proprio i codici (es. "rate_limited"). */
-function codeOf(error: { message?: string }): string {
+export function codeOf(error: { message?: string }): string {
   const message = error.message ?? ''
   return message in MESSAGES ? message : /fetch|network|failed/i.test(message) ? 'network' : 'unknown'
 }
 
-async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
+export async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
   const { data, error } = await requireClient().rpc(fn, args)
   if (error) throw new GameApiError(codeOf(error), error)
   return data as T
