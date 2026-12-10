@@ -50,6 +50,7 @@ const MESSAGES: Record<string, string> = {
   bad_request: 'La foto non è valida. Riprova con un’altra.',
   not_a_friend: 'Puoi sfidare solo i tuoi amici.',
   confirmation_mismatch: 'Il nome utente scritto non corrisponde: non ho cancellato nulla.',
+  queue_full: 'Sei offline e ci sono troppi allenamenti in attesa: aspetta di tornare online.',
   manual_cap_reached: 'Hai raggiunto il limite di punti di oggi per gli allenamenti senza telecamera. Con la telecamera puoi continuare.',
   too_many_favorites: 'Hai già 30 preferiti: toglierne uno per aggiungerne altri.',
   too_many_challenges: 'Hai già troppe sfide in corso: aspetta che finisca una.',

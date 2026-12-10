@@ -1,0 +1,213 @@
+/* Allenamento guidato ("Con coach") */
+.coach {
+  display: grid;
+  gap: 12px;
+}
+
+.coach h3 {
+  margin: 0;
+}
+
+.coach__source {
+  margin: 0;
+}
+
+.coach__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.coach__row {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  background: color-mix(in srgb, var(--surface2) 75%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+
+.coach__row-head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.coach__row-head select {
+  width: 100%;
+  min-width: 0;
+}
+
+.coach__row-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.coach__stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.coach__stepper > span {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  min-width: 5.2em;
+}
+
+.coach__stepper strong {
+  min-width: 2.6em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.coach__opt {
+  display: grid;
+  gap: 6px;
+}
+
+.coach__opt-label {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.coach__hint {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.coach__summary {
+  margin: 0;
+}
+
+.coach__go {
+  position: sticky;
+  bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+  z-index: 2;
+}
+
+/* ───── In corso ───── */
+.coach__head {
+  display: grid;
+  gap: 2px;
+  text-align: center;
+}
+
+.coach__head small {
+  color: var(--text-muted);
+}
+
+.coach__phase {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 14px 8px;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--surface2) 70%, transparent);
+  border: 1px solid var(--border);
+}
+
+.coach__label {
+  margin: 0;
+  font-size: 0.95rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.coach__big {
+  margin: 0;
+  font-size: clamp(4.5rem, 26vw, 7.5rem);
+  line-height: 1;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  animation: coach-pop 0.35s ease-out;
+}
+
+.coach__sub,
+.coach__next {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.coach__next {
+  margin-top: 6px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.coach__run--work .coach__phase {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.coach__run--work .coach__big {
+  color: var(--accent);
+}
+
+.coach__run--countdown .coach__big {
+  color: var(--flame);
+}
+
+.coach__run--rest .coach__big,
+.coach__run--switch .coach__big {
+  color: var(--accent2);
+}
+
+.coach__bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface2);
+  overflow: hidden;
+}
+
+.coach__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent2), var(--accent));
+  transition: width 0.2s linear;
+}
+
+.coach__done {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.coach__done li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--surface2) 75%, transparent);
+  border-radius: 12px;
+}
+
+.coach__done span {
+  color: var(--text-muted);
+  text-align: right;
+}
+
+@keyframes coach-pop {
+  from {
+    transform: scale(0.85);
+    opacity: 0.4;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coach__big {
+    animation: none;
+  }
+}

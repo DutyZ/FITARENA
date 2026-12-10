@@ -34,12 +34,13 @@ export function previewManualPoints(fullPoints: number, rules: ManualRules, alre
 }
 
 const KEY = 'fitarena.track-mode'
-export type TrackMode = 'camera' | 'manual'
+export type TrackMode = 'camera' | 'manual' | 'guided'
 
 /** Come si allena l'utente (con o senza telecamera): si ricorda per la volta dopo. */
 export function loadTrackMode(store: Pick<Storage, 'getItem'> | null = typeof localStorage === 'undefined' ? null : localStorage): TrackMode {
   try {
-    return store?.getItem(KEY) === 'manual' ? 'manual' : 'camera'
+    const saved = store?.getItem(KEY)
+    return saved === 'manual' || saved === 'guided' ? saved : 'camera'
   } catch {
     return 'camera'
   }

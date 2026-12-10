@@ -213,6 +213,27 @@ ripetizioni:
 - non esistono ripetizioni "scartate" a mano; il salvataggio funziona anche senza rete come gli altri.
 Logica in `src/components/ManualTracker.tsx` e `src/game/manual.ts`; regole nel database in `submit_workout` (`supabase/schema.sql`).
 
+## Allenamento guidato ("Con coach")
+
+In Allenamento, **"Con coach"**: l'app ti segue a voce per tutta la seduta, come un personal trainer. Scegli gli esercizi (di
+partenza c'è la **scheda di oggi**, oppure la prossima seduta nei giorni di riposo; puoi cambiare esercizi, serie e ripetizioni
+o aggiungerne), le opzioni, e leggi la **durata prevista**. Premi "Inizia allenamento" e per ogni esercizio:
+
+1. *"Prossimo esercizio: Squat, 3 serie da 12. Hai 10 secondi per posizionarti"* (con "Sono pronto" per saltare l'attesa);
+2. **3, 2, 1, Vai!** e poi conta le ripetizioni al ritmo scelto (1, 2, 3… fino all'ultima) oppure i secondi del plank;
+3. *"Ottimo! Pausa di 30 secondi"* (e "Dieci secondi" quando sta per finire);
+4. *"Serie 2 di 3. In posizione."* → di nuovo 3, 2, 1, Vai. Così per tutte le serie e tutti gli esercizi; per gli esercizi "per lato"
+   dice anche *"Cambia lato"*. Alla fine *"Allenamento completato!"*.
+
+Opzioni (si ricordano per la volta dopo): **velocità** delle ripetizioni (lento 4 s, normale 3 s, veloce 2 s a ripetizione),
+**pausa** tra le serie (15-90 s), **tempo per posizionarsi** (5-20 s). Durante l'allenamento: Pausa/Riprendi, "Sono pronto" /
+"Salta la pausa", "Voce sì/no" e "Termina" (tiene quello che hai fatto); lo schermo resta acceso e il telefono vibra a ogni fase.
+
+Come per "Senza telecamera" l'app non può controllare le ripetizioni: alla fine "Salva allenamento" registra gli esercizi fatti
+come allenamenti **a mano** (punti dimezzati, tetto giornaliero; gli esercizi "senza conteggio" non danno punti). Nessuna
+modifica al database. Logica pura e testata in `src/coach/plan.ts` (linea del tempo con frasi e secondi), schermata in
+`src/components/GuidedWorkout.tsx`.
+
 ## Altre funzioni
 
 - **Password dimenticata e cambio password**: dalla schermata di accesso ("Password dimenticata?") arriva un'email con il link;

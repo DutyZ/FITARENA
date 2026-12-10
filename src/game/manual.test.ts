@@ -33,6 +33,8 @@ describe('modo di allenamento ricordato', () => {
     expect(loadTrackMode(store)).toBe('manual')
     saveTrackMode('camera', store)
     expect(loadTrackMode(store)).toBe('camera')
+    saveTrackMode('guided', store)
+    expect(loadTrackMode(store)).toBe('guided')
     expect(loadTrackMode(null)).toBe('camera')
   })
 })
