@@ -1,0 +1,232 @@
+/* ═════════ Tablet e computer ═════════
+   L'app nasce per il telefono (una colonna, barra in basso). Qui la si adatta agli schermi larghi:
+   - da 720 px (tablet): contenuto più largo e card su due colonne, barra in basso centrata;
+   - da 1024 px (computer): menu a sinistra con il logo e area principale ampia;
+   - da 1500 px: tre colonne.
+   Sotto i 720 px non cambia nulla. Si carica per ultimo, quindi vince sugli altri file. */
+
+/* il menu laterale esiste solo su schermi larghi: sul telefono il suo contenitore sparisce e resta la barra in basso */
+.sidebar {
+  display: contents;
+}
+
+.sidebar__brand {
+  display: none;
+}
+
+/* ───── Tablet ───── */
+@media (min-width: 720px) {
+  .app--shell {
+    max-width: 920px;
+  }
+
+  .app--shell .app__content {
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+
+  /* le card si dispongono in colonne (come in una rivista: niente buchi tra card alte e basse) */
+  .app--shell .stack {
+    display: block;
+    column-count: 2;
+    column-gap: 18px;
+  }
+
+  .app--shell .stack > * {
+    break-inside: avoid;
+    margin-bottom: 18px;
+  }
+
+  /* pulsanti, avvisi, selettori e messaggi occupano tutta la riga */
+  .app--shell .stack > :not(.card):not(section) {
+    column-span: all;
+  }
+
+  /* "column-span" vale solo per elementi a blocco: i pulsanti (di solito "in linea") vanno resi a blocco */
+  .app--shell .stack > .btn {
+    display: flex;
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* i blocchi "stack" annidati (le sezioni del Piano) occupano tutta la riga e hanno le loro colonne */
+  .app--shell .stack > .stack,
+  .app--shell .stack > .card--wide {
+    column-span: all;
+    margin-top: 0;
+  }
+
+  .app--shell .syncbar {
+    position: fixed;
+    top: 14px;
+    right: 18px;
+    z-index: 40;
+    max-width: 420px;
+    margin: 0;
+  }
+
+  .app--shell .syncbar + .syncbar {
+    top: 74px;
+  }
+
+  .app--shell .syncbar + .syncbar + .syncbar {
+    top: 134px;
+  }
+}
+
+/* ───── Computer ───── */
+@media (min-width: 1024px) {
+  .app--shell {
+    display: grid;
+    grid-template-columns: 252px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    max-width: 1480px;
+  }
+
+  .app--shell > .sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    grid-column: 1;
+    grid-row: 1;
+    padding: 32px 14px 28px 24px;
+  }
+
+  .app--shell > .app__content {
+    grid-column: 2;
+    grid-row: 1;
+    padding: 36px 40px 56px 28px;
+  }
+
+  .sidebar__brand {
+    display: block;
+    padding: 0 8px;
+  }
+
+  /* il logo sta già nel menu: non serve ripeterlo in cima alla Home */
+  .app--shell .app__brand {
+    display: none;
+  }
+
+  /* la barra diventa un menu verticale: la "pillola" scivola in su e in giù */
+  .sidebar .nav {
+    grid-template-columns: 1fr;
+    margin: 0;
+    padding: 6px;
+    border-radius: 22px;
+  }
+
+  .sidebar .nav__item {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 14px;
+    height: 52px;
+    padding: 0 18px;
+    font-size: 0.95rem;
+    letter-spacing: 0.01em;
+  }
+
+  .sidebar .nav__pill {
+    top: calc(6px + var(--idx, 0) * 52px);
+    bottom: auto;
+    left: 6px;
+    right: 6px;
+    width: auto;
+    height: 52px;
+    transition: top 0.45s var(--ease-out);
+  }
+
+  /* con il mouse: un accenno di evidenza sulle voci non attive */
+  @media (hover: hover) {
+    .sidebar .nav__item:not(.nav__item--active):hover {
+      color: var(--text);
+    }
+  }
+
+  .app--shell .screen {
+    max-width: 1180px;
+    margin: 0 auto;
+  }
+
+  .app--shell .stack {
+    column-gap: 20px;
+  }
+
+  .app--shell .stack > * {
+    margin-bottom: 20px;
+  }
+
+  .app--shell .syncbar {
+    top: 18px;
+    right: 28px;
+  }
+
+  /* telecamera e statistiche affiancate: il video a sinistra, conteggi e salvataggio a destra */
+  .app--shell .cam {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr);
+    grid-template-areas:
+      'toggle toggle'
+      'guide guide'
+      'stage side';
+    align-items: start;
+    gap: 16px 24px;
+  }
+
+  .app--shell .cam > .btn--small {
+    grid-area: toggle;
+    justify-self: start;
+  }
+
+  .app--shell .cam > .cam__stage {
+    grid-area: stage;
+  }
+
+  .app--shell .cam > :not(.btn--small):not(.cam__stage):not(.guide) {
+    grid-column: 2;
+  }
+
+  .app--shell .cam > .guide {
+    grid-area: guide;
+  }
+
+  /* l'allenamento guidato e i riepiloghi restano una colonna leggibile, non una striscia larga */
+  .app--shell .coach__run {
+    max-width: 640px;
+    margin-inline: auto;
+    width: 100%;
+  }
+
+  .app--shell .manual {
+    max-width: 640px;
+  }
+
+  /* finestre a tutto schermo: contenuto centrato e non esagerato */
+  .tutorial {
+    max-width: 640px;
+  }
+
+  .celebrate__card {
+    max-width: 520px;
+  }
+
+  /* la barra "pronto" dell'allenamento guidato non deve restare sotto i menu: qui non c'è la barra in basso */
+  .coach__go {
+    bottom: 16px;
+  }
+}
+
+/* ───── Schermi molto larghi ───── */
+@media (min-width: 1500px) {
+  .app--shell {
+    max-width: 1680px;
+  }
+
+  .app--shell .screen {
+    max-width: 1400px;
+  }
+
+  .app--shell .stack {
+    column-count: 3;
+  }
+}

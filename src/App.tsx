@@ -38,7 +38,7 @@ export default function App() {
   if (recovering) return <RecoveryScreen />
 
   return (
-    <div className="app">
+    <div className="app app--shell">
       <PendingSync />
       <WellnessClaim />
       <InviteAccept />

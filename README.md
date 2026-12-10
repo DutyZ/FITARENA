@@ -213,6 +213,17 @@ ripetizioni:
 - non esistono ripetizioni "scartate" a mano; il salvataggio funziona anche senza rete come gli altri.
 Logica in `src/components/ManualTracker.tsx` e `src/game/manual.ts`; regole nel database in `submit_workout` (`supabase/schema.sql`).
 
+## Su tablet e computer
+
+La stessa pagina si adatta a ogni schermo (`src/styles.desktop.css`, caricato per ultimo):
+- **telefono** (sotto 720 px): come sempre, una colonna con la barra in basso;
+- **tablet** (da 720 px): contenuto più largo, le card su **due colonne**, barra in basso centrata;
+- **computer** (da 1024 px): **menu a sinistra** con il logo (la "pillola" scivola in verticale), area principale ampia, card su
+  due colonne; in Allenamento il **video a sinistra** e conteggi/salvataggio a destra; riquadro della webcam già orizzontale;
+- **schermi molto larghi** (da 1500 px): tre colonne.
+Sul computer si usa la webcam: la guida dice "telefono" ma vale lo stesso (appoggia il portatile e allontanati finché non ti
+vede dalla testa ai piedi). Come per il telefono, si può installare come app dal menu del browser.
+
 ## Allenamento guidato ("Con coach")
 
 In Allenamento, **"Con coach"**: l'app ti segue a voce per tutta la seduta, come un personal trainer. Scegli gli esercizi (di

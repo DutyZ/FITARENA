@@ -1,3 +1,5 @@
+import Logo from './Logo.tsx'
+
 export type TabId = 'home' | 'allenamento' | 'piano' | 'classifica' | 'profilo'
 
 const tabs: { id: TabId; label: string; icon: React.JSX.Element }[] = [
@@ -32,7 +34,12 @@ type Props = { active: TabId; onChange: (tab: TabId) => void }
 
 export default function BottomNav({ active, onChange }: Props) {
   return (
-    <nav className="nav" aria-label="Navigazione principale" style={{ '--idx': tabs.findIndex((t) => t.id === active), '--n': tabs.length } as React.CSSProperties}>
+    // Sul telefono la barra sta in basso; su un computer (schermo largo) diventa il menu a sinistra, con il logo sopra
+    <aside className="sidebar">
+      <div className="sidebar__brand">
+        <Logo size={36} />
+      </div>
+      <nav className="nav" aria-label="Navigazione principale" style={{ '--idx': tabs.findIndex((t) => t.id === active), '--n': tabs.length } as React.CSSProperties}>
       <span className="nav__pill" aria-hidden="true" />
       {tabs.map((t) => (
         <button
@@ -57,6 +64,7 @@ export default function BottomNav({ active, onChange }: Props) {
           <span>{t.label}</span>
         </button>
       ))}
-    </nav>
+      </nav>
+    </aside>
   )
 }

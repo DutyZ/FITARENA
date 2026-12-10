@@ -7,6 +7,7 @@ import './styles.game.css'
 import './styles.plan.css'
 import './styles.fx.css'
 import './styles.coach.css'
+import './styles.desktop.css'
 import { captureInviteFromUrl } from './game/invite.ts'
 import App from './App.tsx'
 

@@ -170,7 +170,8 @@ export default function PoseCamera({ exerciseId }: { exerciseId: ExerciseId }) {
   const [exState, setExState] = useState<ExerciseState | null>(null)
   const [guideOpen, setGuideOpen] = useState(true)
   const [delegate, setDelegate] = useState<'GPU' | 'CPU' | null>(null)
-  const [aspect, setAspect] = useState('3 / 4')
+  // Prima che parta il video: sul telefono il riquadro è verticale, su un computer (webcam) orizzontale. Poi vale la forma vera del video.
+  const [aspect, setAspect] = useState(() => (typeof window !== 'undefined' && window.matchMedia?.('(min-width: 1024px)').matches ? '16 / 9' : '3 / 4'))
   const [voice, setVoice] = useState(voiceEnabled)
 
   const stop = useCallback(() => {
