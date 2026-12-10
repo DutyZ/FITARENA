@@ -1,4 +1,5 @@
 // Link d'invito: https://tuo-sito/?invite=CODICE. Funzioni pure (si provano senza telefono).
+import { APP_NAME } from '../edition.ts'
 
 /** Il codice è di 12 caratteri esadecimali minuscoli (lo genera il database). */
 export const INVITE_RE = /^[a-f0-9]{12}$/
@@ -32,7 +33,7 @@ export function inviteUrl(origin: string, code: string): string {
 }
 
 export function inviteMessage(name: string, url: string): string {
-  return `${name} ti sfida su FitArena! 💪 Allenamenti a corpo libero, classifica tra amici e dieta. Entra da qui e diventiamo amici: ${url}`
+  return `${name} ti sfida su ${APP_NAME}! 💪 Allenamenti a corpo libero, classifica tra amici e dieta. Entra da qui e diventiamo amici: ${url}`
 }
 
 export const whatsappUrl = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`

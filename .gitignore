@@ -17,6 +17,8 @@ dist
 
 # generati da scripts/copy-mediapipe-wasm.mjs (dopo npm install)
 public/mediapipe
+# copia dei file statici per l'edizione pubblica (creata da scripts/prepare-edition.ts)
+.build-public
 dist-ssr
 *.local
 

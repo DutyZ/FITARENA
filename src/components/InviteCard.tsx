@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { APP_NAME } from '../edition.ts'
 import { GameApiError, getMyInviteCode, regenerateInviteCode } from '../game/api.ts'
 import { inviteMessage, inviteUrl, whatsappUrl } from '../game/invite.ts'
 import { useAsync } from '../game/useAsync.ts'
@@ -18,7 +19,7 @@ export default function InviteCard({ displayName }: { displayName: string }) {
     setMsg(null)
     try {
       if (navigator.share) {
-        await navigator.share({ title: 'FitArena', text: inviteMessage(displayName, ''), url: link })
+        await navigator.share({ title: APP_NAME, text: inviteMessage(displayName, ''), url: link })
         return
       }
       await navigator.clipboard.writeText(text)

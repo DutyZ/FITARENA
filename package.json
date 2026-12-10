@@ -10,7 +10,7 @@
     "postinstall": "node scripts/copy-mediapipe-wasm.mjs",
     "dev": "vite",
     "dev:phone": "vite --host --mode phone",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && node scripts/prepare-edition.ts && vite build",
     "lint": "oxlint",
     "icons": "node scripts/make-icons.ts",
     "game:sql": "node scripts/game-rules-to-sql.ts",

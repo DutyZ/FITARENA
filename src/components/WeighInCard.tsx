@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { APP_NAME } from '../edition.ts'
 import { GameApiError, fetchMyWellness } from '../game/api.ts'
 import { useAsync } from '../game/useAsync.ts'
 import { logWeight, type SavedBody } from '../plan/api.ts'
@@ -59,8 +60,8 @@ export default function WeighInCard({ body, onLogged }: { body: SavedBody; onLog
       const ics = buildIcs({
         weekdays: [0, 1, 2, 3, 4, 5, 6],
         time,
-        summary: 'Pesata FitArena ⚖️',
-        description: 'Pesati appena sveglio, a digiuno e dopo il bagno: ogni giorno alla stessa ora. Poi scrivi il peso su FitArena.',
+        summary: `Pesata ${APP_NAME} ⚖️`,
+        description: 'Pesati appena sveglio, a digiuno e dopo il bagno: ogni giorno alla stessa ora. Poi scrivi il peso su ' + APP_NAME + '.',
         uidKey: 'pesata',
         durationMin: 5,
         alarmMin: 0,

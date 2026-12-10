@@ -1,5 +1,7 @@
 // Rigenera le icone dell'app installata (PWA) e la favicon a partire da src/assets/logo.svg.
-//   npm run icons
+//   npm run icons                 → app privata (FitArena): scrive in public/
+//   npm run icons -- validrep     → edizione pubblica (ValidRep): usa src/assets/logo-validrep.svg e scrive in
+//                                   editions/validrep/public/ (al momento della costruzione sostituisce public/)
 // Il logo viene centrato su uno sfondo del colore `bg` di src/theme.ts.
 import sharp from 'sharp'
 import { copyFileSync, mkdirSync } from 'node:fs'
@@ -8,8 +10,10 @@ import { fileURLToPath } from 'node:url'
 import { theme } from '../src/theme.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-const logo = join(root, 'src', 'assets', 'logo.svg')
-const outDir = join(root, 'public', 'icons')
+const edition = process.argv[2] === 'validrep' ? 'validrep' : 'default'
+const logo = join(root, 'src', 'assets', edition === 'validrep' ? 'logo-validrep.svg' : 'logo.svg')
+const publicDir = edition === 'validrep' ? join(root, 'editions', 'validrep', 'public') : join(root, 'public')
+const outDir = join(publicDir, 'icons')
 
 interface IconSpec {
   file: string
@@ -39,8 +43,8 @@ for (const icon of ICONS) {
     .composite([{ input: mark, gravity: 'centre' }])
     .png()
     .toFile(join(outDir, icon.file))
-  console.log(`✓ public/icons/${icon.file} (${icon.size}×${icon.size})`)
+  console.log(`✓ ${edition === 'validrep' ? 'editions/validrep/public' : 'public'}/icons/${icon.file} (${icon.size}×${icon.size})`)
 }
 
-copyFileSync(logo, join(root, 'public', 'favicon.svg'))
-console.log('✓ public/favicon.svg')
+copyFileSync(logo, join(publicDir, 'favicon.svg'))
+console.log('✓ favicon.svg')

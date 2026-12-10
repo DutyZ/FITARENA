@@ -4,6 +4,8 @@
 // Nota: la scheda cambia da sola ogni 2 settimane, quindi l'evento dice solo "apri la scheda": gli esercizi
 // del giorno si vedono sempre nell'app, sempre aggiornati.
 
+import { APP_NAME } from '../edition.ts'
+
 const BYDAY = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU']
 
 export interface IcsOptions {
@@ -68,7 +70,7 @@ export function buildIcs(opts: IcsOptions): string {
   const alarm = opts.alarmMin ?? 15
   const days = [...new Set(opts.weekdays)].filter((d) => Number.isInteger(d) && d >= 0 && d <= 6).sort((a, b) => a - b)
 
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//FitArena//Allenamenti//IT', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH']
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//' + APP_NAME + '//Allenamenti//IT', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH']
   for (const day of days) {
     const start = nextOccurrence(day, t.hour, t.minute, now)
     const end = new Date(start.getTime() + duration * 60_000)
@@ -79,8 +81,8 @@ export function buildIcs(opts: IcsOptions): string {
       `DTSTART:${local(start)}`,
       `DTEND:${local(end)}`,
       `RRULE:FREQ=WEEKLY;BYDAY=${BYDAY[day]}`,
-      `SUMMARY:${escapeIcsText(opts.summary ?? 'Allenamento FitArena 💪')}`,
-      `DESCRIPTION:${escapeIcsText(opts.description ?? 'Apri FitArena → Piano per vedere la scheda di oggi.')}`,
+      `SUMMARY:${escapeIcsText(opts.summary ?? `Allenamento ${APP_NAME} 💪`)}`,
+      `DESCRIPTION:${escapeIcsText(opts.description ?? `Apri ${APP_NAME} → Piano per vedere la scheda di oggi.`)}`,
       'BEGIN:VALARM',
       'ACTION:DISPLAY',
       `DESCRIPTION:${escapeIcsText(opts.summary ?? 'Tra poco si allena!')}`,

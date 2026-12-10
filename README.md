@@ -213,6 +213,25 @@ ripetizioni:
 - non esistono ripetizioni "scartate" a mano; il salvataggio funziona anche senza rete come gli altri.
 Logica in `src/components/ManualTracker.tsx` e `src/game/manual.ts`; regole nel database in `submit_workout` (`supabase/schema.sql`).
 
+## Edizione pubblica: ValidRep
+
+Lo stesso codice produce due app (`src/edition.ts`, `src/editionNames.ts`):
+| | **Privata** (di partenza) | **Pubblica** |
+|---|---|---|
+| Nome | FitArena | **ValidRep** (V = spunta ✓ = ripetizione valida) |
+| Come si sceglie | niente (o `VITE_EDITION` vuota) | `VITE_EDITION=public` |
+| Foto/testo-calorie | attive (chiave gratuita di Gemini) | bloccate: "in arrivo con Premium" |
+| Registrazione | come ora | con consenso a Privacy, Termini e dati di salute |
+| Icone e pagine legali | `public/` | `editions/validrep/public/` (icone) e pagine con il nome ValidRep |
+
+- **Costruire la pubblica**: su Vercel (progetto nuovo) metti la variabile `VITE_EDITION=public`; in locale in PowerShell
+  `$env:VITE_EDITION='public'; npm run build`. Prima della costruzione `scripts/prepare-edition.ts` prepara la cartella
+  `.build-public/` (copia di `public/` con le icone di ValidRep e le pagine legali rinominate); per l'edizione privata non fa nulla.
+- **Cambiare il nome**: solo `APP_NAMES` in `src/editionNames.ts` (poi rigenera le icone se cambi il logo).
+- **Cambiare il logo**: modifica `src/assets/logo-validrep.svg` e lancia `node scripts/make-icons.ts validrep`
+  (scrive in `editions/validrep/public/`).
+- **Non impostare mai** `VITE_EDITION=public` nel progetto Vercel della tua app privata.
+
 ## Su tablet e computer
 
 La stessa pagina si adatta a ogni schermo (`src/styles.desktop.css`, caricato per ultimo), con una **griglia** vera: le card

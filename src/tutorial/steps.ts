@@ -1,6 +1,7 @@
 // Il tutorial che ogni utente vede una volta (e può rivedere dal Profilo).
 // Per cambiarlo basta modificare questa lista; se i contenuti cambiano molto, alza TUTORIAL_VERSION
 // e tutti lo rivedranno una volta.
+import { APP_NAME } from '../edition.ts'
 
 export const TUTORIAL_VERSION = 1
 
@@ -17,7 +18,7 @@ export interface TutorialStep {
 export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   {
     id: 'welcome',
-    title: 'Benvenuto in FitArena',
+    title: `Benvenuto in ${APP_NAME}`,
     art: { kind: 'emoji', value: '💪' },
     body: [
       'Ti alleni a corpo libero davanti alla telecamera del telefono e l’app conta le ripetizioni per te.',

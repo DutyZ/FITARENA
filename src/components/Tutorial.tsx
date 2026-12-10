@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { APP_NAME } from '../edition.ts'
 import { TUTORIAL_STEPS } from '../tutorial/steps.ts'
 import Confetti from './Confetti.tsx'
 import ExerciseDemo from './ExerciseDemo.tsx'
@@ -32,7 +33,7 @@ export default function Tutorial({ onDone, replay = false }: { onDone: () => voi
   const last = index === TUTORIAL_STEPS.length - 1
 
   return (
-    <div className="tutorial" role="dialog" aria-modal="true" aria-label="Tutorial di FitArena">
+    <div className="tutorial" role="dialog" aria-modal="true" aria-label={`Tutorial di ${APP_NAME}`}>
       {last && <Confetti count={26} />}
       <div className="tutorial__top">
         <span className="tutorial__count">

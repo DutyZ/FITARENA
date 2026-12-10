@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Logo di ValidRep (edizione pubblica): una "V" che è anche una spunta ✓ = ripetizione valida.
+     Dopo averlo modificato rigenera le icone con lo script make-icons (vedi README, sezione Edizione pubblica). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="ValidRep">
+  <path d="M7 24 24 50 51 14" fill="none" stroke="#2de2e6" stroke-opacity="0.45" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M12 20 29 46 56 10" fill="none" stroke="#c6ff3d" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

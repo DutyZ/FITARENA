@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { APP_NAME } from '../edition.ts'
 import { previewInvite } from '../game/api.ts'
 import { pendingInvite } from '../game/invite.ts'
 
@@ -21,7 +22,7 @@ export default function InviteBanner() {
   if (!name) return null
   return (
     <div className="notice notice--ok" role="status">
-      <strong>{name} ti ha invitato su FitArena! 💪</strong>
+      <strong>{name} ti ha invitato su {APP_NAME}! 💪</strong>
       <p>Accedi o crea il tuo account: appena entri, tu e {name} siete amici e vi sfidate in classifica.</p>
     </div>
   )
