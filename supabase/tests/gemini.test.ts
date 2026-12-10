@@ -3,8 +3,11 @@ import {
   buildGeminiRequest,
   DEFAULT_MODEL,
   extractGeminiText,
+  FALLBACK_MODELS,
   mapGeminiError,
+  modelChain,
   parseModelJson,
+  shouldTryNextModel,
   THINKING_LEVEL,
 } from '../functions/_shared/gemini.ts'
 import { MEAL_JSON_SCHEMA, MealError, parseRequest, SYSTEM_PROMPT } from '../functions/_shared/meal.ts'
@@ -135,5 +138,32 @@ describe('richiesta solo testo (senza foto)', () => {
     const body = buildGeminiRequest(both)
     expect(body.input.map((i) => i.type)).toEqual(['text', 'image'])
     expect((body.input[0] as { text: string }).text).toContain('pasta al sugo')
+  })
+})
+
+describe('modelli di ripiego quando uno è sovraccarico', () => {
+  it('catena: principale, poi i ripieghi, senza doppioni', () => {
+    expect(modelChain('a', 'b, c ,a')).toEqual(['a', 'b', 'c'])
+    expect(modelChain('a', '')).toEqual(['a'])
+    expect(modelChain('a')).toEqual(['a', ...FALLBACK_MODELS])
+  })
+
+  it('con questi errori si prova il modello successivo', () => {
+    const busy = { error: { code: 'service_unavailable' } }
+    expect(shouldTryNextModel(503, busy)).toBe(true)
+    expect(shouldTryNextModel(429, null)).toBe(true)
+    expect(shouldTryNextModel(500, null)).toBe(true)
+    expect(shouldTryNextModel(404, null)).toBe(true)
+  })
+
+  it('con chiave sbagliata o contenuto bloccato no: cambiare modello non serve', () => {
+    expect(shouldTryNextModel(401, null)).toBe(false)
+    expect(shouldTryNextModel(403, null)).toBe(false)
+    expect(shouldTryNextModel(400, { error: { code: 'safety' } })).toBe(false)
+    expect(shouldTryNextModel(400, null)).toBe(false)
+  })
+
+  it('il 503 "ad alta richiesta" è "servizio occupato", non "foto da rifare"', () => {
+    expect(mapGeminiError(503, { error: { code: 'service_unavailable' } })).toBe('ai_busy')
   })
 })

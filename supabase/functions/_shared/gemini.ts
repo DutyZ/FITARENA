@@ -7,6 +7,29 @@ export const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/inte
 /** Modello predefinito (gratuito, legge le immagini). Si cambia con il segreto GEMINI_MODEL. */
 export const DEFAULT_MODEL = 'gemini-4-hydrogen'
 
+/**
+ * Se il modello principale è sovraccarico (succede spesso con quelli appena usciti), si prova con questi,
+ * nell'ordine. Si possono cambiare con il segreto GEMINI_FALLBACK_MODELS (nomi separati da virgola).
+ */
+export const FALLBACK_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite']
+
+/** La lista dei modelli da provare: il principale, poi i ripieghi, senza doppioni. */
+export function modelChain(primary: string, fallbacksCsv?: string): string[] {
+  const extra = fallbacksCsv === undefined ? FALLBACK_MODELS : fallbacksCsv.split(',').map((m) => m.trim()).filter(Boolean)
+  return [...new Set([primary, ...extra])]
+}
+
+/**
+ * Con questo errore ha senso riprovare con un altro modello: sovraccarico, limiti di richieste, errori del server,
+ * modello inesistente. Con una chiave sbagliata o un blocco di sicurezza no (cambiare modello non serve).
+ */
+export function shouldTryNextModel(status: number, body: unknown): boolean {
+  const code = isRecord(body) && isRecord(body.error) && typeof body.error.code === 'string' ? body.error.code : ''
+  if (status === 401 || status === 403 || code === 'authentication' || code === 'permission_denied') return false
+  if (code === 'safety' || code === 'prohibited_content' || code === 'jailbreak' || code === 'blocklist') return false
+  return status === 404 || status === 408 || status === 429 || status >= 500 || ['service_unavailable', 'rate_limit_exceeded', 'quota_exceeded', 'too_many_requests'].includes(code)
+}
+
 /** "low": ragiona poco = risposta veloce. Per riconoscere un piatto non serve di più. */
 export const THINKING_LEVEL = 'low'
 
@@ -84,7 +107,7 @@ export type AppErrorCode = 'ai_not_configured' | 'ai_busy' | 'ai_refused' | 'ai_
 export function mapGeminiError(status: number, body: unknown): AppErrorCode {
   const code = isRecord(body) && isRecord(body.error) && typeof body.error.code === 'string' ? body.error.code : ''
   if (status === 401 || status === 403 || code === 'authentication' || code === 'permission_denied') return 'ai_not_configured'
-  if (status === 429 || code === 'rate_limit_exceeded' || code === 'quota_exceeded' || code === 'too_many_requests') return 'ai_busy'
+  if (status === 429 || status === 503 || code === 'service_unavailable' || code === 'rate_limit_exceeded' || code === 'quota_exceeded' || code === 'too_many_requests') return 'ai_busy'
   if (code === 'safety' || code === 'prohibited_content' || code === 'jailbreak' || code === 'blocklist') return 'ai_refused'
   return 'ai_failed'
 }
