@@ -1,4 +1,5 @@
 import { EXERCISES, type ExerciseId } from '../exercises/index.ts'
+import ExerciseDemo from './ExerciseDemo.tsx'
 
 /** Istruzioni brevi su dove mettere il telefono per l'esercizio scelto. */
 export default function ExerciseGuide({ exerciseId }: { exerciseId: ExerciseId }) {
@@ -10,6 +11,8 @@ export default function ExerciseGuide({ exerciseId }: { exerciseId: ExerciseId }
         <h2>Dove mettere il telefono</h2>
         <span className="guide__view">{guide.view}</span>
       </div>
+
+      <ExerciseDemo exerciseId={exerciseId} title={label} />
 
       <dl className="guide__rows">
         {guide.rows.map((row) => (

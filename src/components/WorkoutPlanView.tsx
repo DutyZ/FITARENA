@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { EXERCISES, type ExerciseId } from '../exercises/index.ts'
+import ExerciseDemo from './ExerciseDemo.tsx'
 import type { SavedBody } from '../plan/api.ts'
 import { buildIcs } from '../plan/calendar.ts'
 import { MAX_STAGE, BLOCK_WEEKS, buildWorkoutPlan, describeItem, planPosition, STAGE_NAMES, WEEKDAYS } from '../plan/workoutPlan.ts'
@@ -57,6 +58,7 @@ export default function WorkoutPlanView({ body, onStart }: { body: SavedBody; on
                   <details className="planday__how">
                     <summary>Come si fa</summary>
                     <p>{it.howTo}</p>
+                    <ExerciseDemo exerciseId={it.exercise} title={it.label} compact />
                   </details>
                 </div>
                 {it.trackAs && (

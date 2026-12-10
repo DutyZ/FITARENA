@@ -1048,3 +1048,268 @@ select:focus-visible {
   width: 100%;
   white-space: nowrap;
 }
+
+/* Scelta dei pasti della giornata */
+.slotpick {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.slotpick__item {
+  padding: 10px 8px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.25s, color 0.2s, border-color 0.2s, transform 0.2s;
+}
+
+.slotpick__item--on {
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface2));
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.slotpick__item--on::before {
+  content: '✓ ';
+  color: var(--accent);
+}
+
+.meal__big {
+  margin: 0 0 4px;
+  color: var(--accent2, var(--accent));
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Invito con link */
+.invite__link {
+  margin: 8px 0;
+  font-size: 0.82rem;
+}
+
+.invite__small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.btn[href] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+/* Esempi animati degli esercizi */
+.demo {
+  margin: 0;
+}
+
+.demo svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: radial-gradient(120% 120% at 50% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%), color-mix(in srgb, var(--surface2) 70%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+
+.demo--compact svg {
+  max-width: 280px;
+}
+
+.demo__floor {
+  stroke: color-mix(in srgb, var(--text) 25%, transparent);
+  stroke-width: 0.8;
+  stroke-dasharray: 2 2;
+}
+
+.demo__limb {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.demo__head {
+  fill: var(--accent2, var(--accent));
+}
+
+.demo__joint {
+  fill: var(--text);
+}
+
+.demo__figure--ghost {
+  opacity: 0.16;
+}
+
+.demo figcaption {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.demo__video {
+  display: inline-block;
+  margin-top: 6px;
+  color: var(--accent);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.demo__video:hover {
+  text-decoration: underline;
+}
+
+/* ═════════ Tutorial ═════════ */
+.tutorial {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 16px) 20px calc(env(safe-area-inset-bottom) + 16px);
+  background:
+    radial-gradient(60% 40% at 50% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
+    var(--bg);
+  overflow-y: auto;
+}
+
+.tutorial__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+}
+
+.tutorial__count {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.tutorial__close {
+  width: 36px;
+  height: 36px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text);
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.tutorial__step {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  padding: 12px 0;
+  animation: tutorial-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.tutorial__art {
+  display: grid;
+  min-height: 150px;
+  place-items: center;
+}
+
+.tutorial__emoji {
+  font-size: 5.5rem;
+  filter: drop-shadow(0 0 28px color-mix(in srgb, var(--accent) 55%, transparent));
+  animation: tutorial-float 3s ease-in-out infinite;
+}
+
+.tutorial__step h2 {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+}
+
+.tutorial__step p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.tutorial__demo {
+  width: 100%;
+  animation: tutorial-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.tutorial__demo .demo--compact svg {
+  max-width: none;
+}
+
+.tutorial__footer {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tutorial__dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+
+.tutorial__dots span {
+  width: 8px;
+  height: 8px;
+  background: color-mix(in srgb, var(--text) 18%, transparent);
+  border-radius: 999px;
+  transition: width 0.3s, background 0.3s;
+}
+
+.tutorial__dots span.done {
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.tutorial__dots span.on {
+  width: 24px;
+  background: var(--accent);
+}
+
+.tutorial__dots--small {
+  margin-top: 8px;
+}
+
+@keyframes tutorial-in {
+  from {
+    opacity: 0;
+    transform: translateX(26px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes tutorial-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-3deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(3deg);
+  }
+}

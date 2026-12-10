@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { useAuth } from '../auth/context.ts'
 import ChallengesView from '../components/ChallengesView.tsx'
+import InviteCard from '../components/InviteCard.tsx'
 import FriendsPanel from '../components/FriendsPanel.tsx'
 import Loadable from '../components/Loadable.tsx'
 import NeedsAccount from '../components/NeedsAccount.tsx'
 import Podium from '../components/Podium.tsx'
 import RecapView from '../components/RecapView.tsx'
 import WellnessBoard from '../components/WellnessBoard.tsx'
-import { fetchLeaderboard } from '../game/api.ts'
+import { fetchLeaderboard, fetchMyProfile } from '../game/api.ts'
 import { medal, plural } from '../game/scoring.ts'
 import type { LeaderRow, Period } from '../game/types.ts'
 import { useAsync } from '../game/useAsync.ts'
@@ -96,6 +97,8 @@ function PodiumView({ userId }: { userId: string }) {
 
 function Board({ userId }: { userId: string }) {
   const [period, setPeriod] = useState<Period>('week')
+  const me = useAsync(fetchMyProfile, [userId])
+  const myName = me.data?.display_name ?? 'Un amico'
   const board = useAsync(() => fetchLeaderboard(period), [userId, period])
 
   return (
@@ -103,6 +106,8 @@ function Board({ userId }: { userId: string }) {
       <PeriodTabs period={period} onChange={setPeriod} />
 
       <Loadable state={board}>{(rows) => <Rows rows={rows} />}</Loadable>
+
+      <InviteCard displayName={myName} />
 
       <FriendsPanel userId={userId} onChanged={board.reload} />
     </>

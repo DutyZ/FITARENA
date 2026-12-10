@@ -8,27 +8,35 @@ const memory = (initial?: string): Store & { raw: () => string | null } => {
 
 describe('scelte della dieta', () => {
   it('senza nulla di salvato: valori di partenza', () => {
-    expect(loadDietPrefs(memory())).toEqual({ vegetarian: false, picks: {}, eaten: {} })
-    expect(loadDietPrefs(null)).toEqual({ vegetarian: false, picks: {}, eaten: {} })
+    const start = { vegetarian: false, slots: ['breakfast', 'lunch', 'snack', 'dinner'], picks: {}, eaten: {} }
+    expect(loadDietPrefs(memory())).toEqual(start)
+    expect(loadDietPrefs(null)).toEqual(start)
   })
 
   it('salva e rilegge', () => {
     const s = memory()
-    const prefs: DietPrefs = { vegetarian: true, picks: { '2026-12-10': { dinner: 'caprese' } }, eaten: { '2026-12-10': ['breakfast', 'lunch'] } }
+    const prefs: DietPrefs = { vegetarian: true, slots: ['lunch', 'dinner'], picks: { '2026-12-10': { dinner: 'caprese' } }, eaten: { '2026-12-10': ['breakfast', 'lunch'] } }
     saveDietPrefs(prefs, '2026-12-10', s)
     expect(loadDietPrefs(s)).toEqual(prefs)
   })
 
   it('dati rovinati o strani vengono ignorati, senza rompere nulla', () => {
-    expect(loadDietPrefs(memory('non json'))).toEqual({ vegetarian: false, picks: {}, eaten: {} })
+    expect(loadDietPrefs(memory('non json')).slots).toHaveLength(4)
     expect(loadDietPrefs(memory('[]')).vegetarian).toBe(false)
     const weird = JSON.stringify({ vegetarian: 'sì', picks: { oggi: { dinner: 'x' }, '2026-12-10': { cena: 'x', dinner: 5, lunch: 'pasta_tomato' } }, eaten: { '2026-12-10': ['lunch', 'boh', 3] } })
-    expect(loadDietPrefs(memory(weird))).toEqual({ vegetarian: false, picks: { '2026-12-10': { lunch: 'pasta_tomato' } }, eaten: { '2026-12-10': ['lunch'] } })
+    expect(loadDietPrefs(memory(weird))).toEqual({ vegetarian: false, slots: ['breakfast', 'lunch', 'snack', 'dinner'], picks: { '2026-12-10': { lunch: 'pasta_tomato' } }, eaten: { '2026-12-10': ['lunch'] } })
+  })
+
+  it('i pasti scelti: validi, in ordine e mai vuoti', () => {
+    expect(loadDietPrefs(memory(JSON.stringify({ slots: ['dinner', 'lunch', 'boh'] }))).slots).toEqual(['lunch', 'dinner'])
+    expect(loadDietPrefs(memory(JSON.stringify({ slots: [] }))).slots).toHaveLength(4)
+    expect(loadDietPrefs(memory(JSON.stringify({ slots: 'lunch' }))).slots).toHaveLength(4)
+    expect(loadDietPrefs(memory(JSON.stringify({ slots: ['dinner'] }))).slots).toEqual(['dinner'])
   })
 
   it('dimentica i giorni vecchi di più di 14 giorni', () => {
     const s = memory()
-    saveDietPrefs({ vegetarian: false, picks: { '2026-11-01': { lunch: 'a' }, '2026-12-05': { lunch: 'b' } }, eaten: { '2026-11-01': ['lunch'] } }, '2026-12-10', s)
+    saveDietPrefs({ vegetarian: false, slots: ['dinner'], picks: { '2026-11-01': { lunch: 'a' }, '2026-12-05': { lunch: 'b' } }, eaten: { '2026-11-01': ['lunch'] } }, '2026-12-10', s)
     const back = loadDietPrefs(s)
     expect(Object.keys(back.picks)).toEqual(['2026-12-05'])
     expect(back.eaten).toEqual({})

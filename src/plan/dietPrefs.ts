@@ -3,6 +3,8 @@ import { SLOTS, type Slot } from './foods.ts'
 
 export interface DietPrefs {
   vegetarian: boolean
+  /** I pasti che fai (almeno uno): chi salta la colazione o lo spuntino li toglie. */
+  slots: Slot[]
   /** giorno ("2026-12-10") → pasto → id della ricetta scelta */
   picks: Record<string, Partial<Record<Slot, string>>>
   /** giorno → pasti già segnati come mangiati */
@@ -18,7 +20,9 @@ const KEY = 'fitarena.diet'
 /** Dopo tanti giorni le scelte vecchie si dimenticano. */
 export const KEEP_DAYS = 14
 
-export const EMPTY_PREFS: DietPrefs = { vegetarian: false, picks: {}, eaten: {} }
+export const ALL_SLOTS: Slot[] = [...SLOTS]
+
+const empty = (): DietPrefs => ({ vegetarian: false, slots: [...ALL_SLOTS], picks: {}, eaten: {} })
 
 const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s)
 const isSlot = (s: unknown): s is Slot => typeof s === 'string' && (SLOTS as readonly string[]).includes(s)
@@ -33,7 +37,7 @@ const defaultStore = (): Store | null => {
 
 /** Legge le scelte; ignora tutto ciò che non ha la forma giusta. */
 export function loadDietPrefs(store: Store | null = defaultStore()): DietPrefs {
-  if (!store) return { ...EMPTY_PREFS, picks: {}, eaten: {} }
+  if (!store) return empty()
   try {
     const raw: unknown = JSON.parse(store.getItem(KEY) ?? '{}')
     if (typeof raw !== 'object' || raw === null) throw new Error('forma')
@@ -51,9 +55,11 @@ export function loadDietPrefs(store: Store | null = defaultStore()): DietPrefs {
     if (typeof o.eaten === 'object' && o.eaten !== null) {
       for (const [day, v] of Object.entries(o.eaten)) if (isDay(day) && Array.isArray(v)) eaten[day] = v.filter(isSlot)
     }
-    return { vegetarian: o.vegetarian === true, picks, eaten }
+    // pasti scelti: solo valori validi, nell'ordine della giornata; se non ne resta nessuno, tutti
+    const chosen = Array.isArray(o.slots) ? SLOTS.filter((s) => (o.slots as unknown[]).includes(s)) : []
+    return { vegetarian: o.vegetarian === true, slots: chosen.length > 0 ? chosen : [...ALL_SLOTS], picks, eaten }
   } catch {
-    return { ...EMPTY_PREFS, picks: {}, eaten: {} }
+    return empty()
   }
 }
 
@@ -62,7 +68,7 @@ export function saveDietPrefs(prefs: DietPrefs, today: string, store: Store | nu
   const limit = new Date(`${today}T00:00:00Z`).getTime() - KEEP_DAYS * 86_400_000
   const recent = <T,>(m: Record<string, T>) => Object.fromEntries(Object.entries(m).filter(([d]) => new Date(`${d}T00:00:00Z`).getTime() >= limit))
   try {
-    store?.setItem(KEY, JSON.stringify({ vegetarian: prefs.vegetarian, picks: recent(prefs.picks), eaten: recent(prefs.eaten) }))
+    store?.setItem(KEY, JSON.stringify({ vegetarian: prefs.vegetarian, slots: prefs.slots, picks: recent(prefs.picks), eaten: recent(prefs.eaten) }))
   } catch {
     // memoria piena o modalità privata: le scelte valgono finché l'app resta aperta
   }

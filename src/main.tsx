@@ -6,9 +6,12 @@ import './index.css'
 import './styles.game.css'
 import './styles.plan.css'
 import './styles.fx.css'
+import { captureInviteFromUrl } from './game/invite.ts'
 import App from './App.tsx'
 
 applyTheme()
+// Se l'indirizzo è un link d'invito (?invite=...), lo ricordo: resta valido anche dopo registrazione e accesso
+captureInviteFromUrl()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

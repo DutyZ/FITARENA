@@ -123,6 +123,21 @@ export const createChallenge = (exercise: string | null, days: number, usernames
 export const respondChallenge = (id: string, accept: boolean) => rpc<null>('respond_challenge', { p_id: id, p_accept: accept })
 export const leaveChallenge = (id: string) => rpc<null>('leave_challenge', { p_id: id })
 
+// ───────────── Inviti con link ─────────────
+
+export type InviteResult = 'accepted' | 'already_friends' | 'self' | 'not_found'
+
+export const getMyInviteCode = () => rpc<string>('get_my_invite_code')
+export const regenerateInviteCode = () => rpc<string>('regenerate_invite_code')
+
+/** Chi ti ha invitato (si può chiamare anche prima di accedere). null se il codice non esiste. */
+export async function previewInvite(code: string): Promise<string | null> {
+  const r = await rpc<{ display_name: string } | null>('invite_preview', { p_code: code })
+  return r?.display_name ?? null
+}
+
+export const acceptInvite = (code: string) => rpc<{ result: InviteResult; display_name?: string; username?: string }>('accept_invite', { p_code: code })
+
 // ───────────── Amici ─────────────
 
 export const listFriends = () => rpc<Friend[]>('list_friends')
@@ -168,3 +183,8 @@ export const exportMyData = () => rpc<Record<string, unknown>>('export_my_data')
 
 /** Cancella l'account e tutti i dati. `username` va riscritto per conferma. */
 export const deleteMyAccount = (username: string) => rpc<null>('delete_my_account', { p_confirm: username })
+
+// ───────────── Tutorial ─────────────
+
+export const fetchTutorialDone = (version: number) => rpc<boolean>('tutorial_status', { p_version: version })
+export const completeTutorial = (version: number) => rpc<null>('complete_tutorial', { p_version: version })

@@ -44,6 +44,18 @@ alter table public.body_profiles drop constraint if exists body_profiles_daily_k
 alter table public.body_profiles
   add constraint body_profiles_daily_kcal_target_check check (daily_kcal_target is null or daily_kcal_target between 800 and 6000);
 
+-- Quanti pasti al giorno fa (1-4): chi salta colazione e spuntino fa meno pasti, e per i punti "calorie giuste" ne bastano meno
+alter table public.body_profiles add column if not exists meals_per_day int not null default 4;
+alter table public.body_profiles drop constraint if exists body_profiles_meals_per_day_check;
+alter table public.body_profiles add constraint body_profiles_meals_per_day_check check (meals_per_day between 1 and 4);
+
+-- Chi ha già fatto il tutorial (e quale versione): così lo si vede una volta sola, su qualunque telefono
+create table if not exists public.onboarding (
+  user_id          uuid primary key references public.profiles (id) on delete cascade,
+  tutorial_version int  not null default 0,
+  done_at          timestamptz not null default now()
+);
+
 create table if not exists public.weight_log (
   user_id   uuid not null references public.profiles (id) on delete cascade,
   day       date not null,
@@ -95,8 +107,9 @@ alter table public.weight_log    enable row level security;
 alter table public.meals         enable row level security;
 alter table public.ai_requests   enable row level security;
 alter table public.favorite_meals enable row level security;
+alter table public.onboarding    enable row level security;
 -- Nessuna policy e nessun permesso: l'app non tocca le tabelle, usa solo le funzioni
-revoke all on public.body_profiles, public.weight_log, public.meals, public.ai_requests, public.favorite_meals from anon, authenticated;
+revoke all on public.body_profiles, public.weight_log, public.meals, public.ai_requests, public.favorite_meals, public.onboarding from anon, authenticated;
 
 -- ───────────────────────── 2. Corpo e obiettivo ─────────────────────────
 
@@ -204,8 +217,41 @@ begin
     'cheat_extra_kcal', b.cheat_extra_kcal,
     'exercises_per_session', b.exercises_per_session,
     'daily_kcal_target', b.daily_kcal_target,
+    'meals_per_day', b.meals_per_day,
     'plan_started_at', b.plan_started_at
   );
+end
+$$;
+
+-- Il tutorial: l'ho già fatto? (vale la versione richiesta o una più nuova)
+create or replace function public.tutorial_status(p_version int default 1) returns boolean
+language plpgsql stable security definer set search_path = public as $$
+declare uid uuid := auth.uid();
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  return exists (select 1 from public.onboarding o where o.user_id = uid and o.tutorial_version >= p_version);
+end
+$$;
+
+create or replace function public.complete_tutorial(p_version int default 1) returns void
+language plpgsql security definer set search_path = public as $$
+declare uid uuid := auth.uid();
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  if p_version is null or p_version not between 1 and 1000 then raise exception 'invalid_values'; end if;
+  insert into public.onboarding (user_id, tutorial_version) values (uid, p_version)
+  on conflict (user_id) do update set tutorial_version = greatest(public.onboarding.tutorial_version, excluded.tutorial_version), done_at = now();
+end
+$$;
+
+-- Quanti pasti al giorno fa l'utente (la dieta si adatta; serve ai punti "calorie giuste")
+create or replace function public.set_meals_per_day(p_meals int) returns void
+language plpgsql security definer set search_path = public as $$
+declare uid uuid := auth.uid();
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  if p_meals is null or p_meals not between 1 and 4 then raise exception 'invalid_values'; end if;
+  update public.body_profiles set meals_per_day = p_meals where user_id = uid;
 end
 $$;
 
@@ -468,7 +514,8 @@ $$;
 
 revoke execute on function
   public.save_body_profile(text, int, numeric, numeric, numeric, text, text, int, text, int, int, int, int),
-  public.get_body_profile(), public.set_daily_kcal_target(int), public.weight_history(int),
+  public.get_body_profile(), public.set_daily_kcal_target(int), public.set_meals_per_day(int), public.weight_history(int),
+  public.tutorial_status(int), public.complete_tutorial(int),
   public.add_meal(text, int, int, int, int, int, text, jsonb), public.list_meals(date),
   public.delete_meal(uuid), public.consume_ai_quota(),
   public.recent_meals(int), public.meals_week(int), public.save_favorite_meal(text, int, int, int, int, int),
@@ -478,7 +525,8 @@ from public, anon, authenticated;
 
 grant execute on function
   public.save_body_profile(text, int, numeric, numeric, numeric, text, text, int, text, int, int, int, int),
-  public.get_body_profile(), public.set_daily_kcal_target(int), public.weight_history(int),
+  public.get_body_profile(), public.set_daily_kcal_target(int), public.set_meals_per_day(int), public.weight_history(int),
+  public.tutorial_status(int), public.complete_tutorial(int),
   public.add_meal(text, int, int, int, int, int, text, jsonb), public.list_meals(date),
   public.delete_meal(uuid), public.consume_ai_quota(),
   public.recent_meals(int), public.meals_week(int), public.save_favorite_meal(text, int, int, int, int, int),

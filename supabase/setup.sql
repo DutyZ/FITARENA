@@ -3,7 +3,7 @@
 --
 -- Come usarlo: Supabase → SQL Editor → New query → incolla TUTTO → Run.
 -- Alla fine deve comparire una riga con: esercizi = 6, livelli = 10, badge = 17 (o più, se ne hai aggiunti).
--- Si può rieseguire senza danni. File GENERATO (schema.sql + fitness.sql + wellness.sql + challenges.sql + regole di GAME.md): non modificarlo a mano,
+-- Si può rieseguire senza danni. File GENERATO (schema.sql + fitness.sql + wellness.sql + invites.sql + challenges.sql + regole di GAME.md): non modificarlo a mano,
 -- rigeneralo con `npm run game:sql`.
 -- ════════════════════════════════════════════════════════════════════════════
 
@@ -767,6 +767,18 @@ alter table public.body_profiles drop constraint if exists body_profiles_daily_k
 alter table public.body_profiles
   add constraint body_profiles_daily_kcal_target_check check (daily_kcal_target is null or daily_kcal_target between 800 and 6000);
 
+-- Quanti pasti al giorno fa (1-4): chi salta colazione e spuntino fa meno pasti, e per i punti "calorie giuste" ne bastano meno
+alter table public.body_profiles add column if not exists meals_per_day int not null default 4;
+alter table public.body_profiles drop constraint if exists body_profiles_meals_per_day_check;
+alter table public.body_profiles add constraint body_profiles_meals_per_day_check check (meals_per_day between 1 and 4);
+
+-- Chi ha già fatto il tutorial (e quale versione): così lo si vede una volta sola, su qualunque telefono
+create table if not exists public.onboarding (
+  user_id          uuid primary key references public.profiles (id) on delete cascade,
+  tutorial_version int  not null default 0,
+  done_at          timestamptz not null default now()
+);
+
 create table if not exists public.weight_log (
   user_id   uuid not null references public.profiles (id) on delete cascade,
   day       date not null,
@@ -818,8 +830,9 @@ alter table public.weight_log    enable row level security;
 alter table public.meals         enable row level security;
 alter table public.ai_requests   enable row level security;
 alter table public.favorite_meals enable row level security;
+alter table public.onboarding    enable row level security;
 -- Nessuna policy e nessun permesso: l'app non tocca le tabelle, usa solo le funzioni
-revoke all on public.body_profiles, public.weight_log, public.meals, public.ai_requests, public.favorite_meals from anon, authenticated;
+revoke all on public.body_profiles, public.weight_log, public.meals, public.ai_requests, public.favorite_meals, public.onboarding from anon, authenticated;
 
 -- ───────────────────────── 2. Corpo e obiettivo ─────────────────────────
 
@@ -927,8 +940,41 @@ begin
     'cheat_extra_kcal', b.cheat_extra_kcal,
     'exercises_per_session', b.exercises_per_session,
     'daily_kcal_target', b.daily_kcal_target,
+    'meals_per_day', b.meals_per_day,
     'plan_started_at', b.plan_started_at
   );
+end
+$$;
+
+-- Il tutorial: l'ho già fatto? (vale la versione richiesta o una più nuova)
+create or replace function public.tutorial_status(p_version int default 1) returns boolean
+language plpgsql stable security definer set search_path = public as $$
+declare uid uuid := auth.uid();
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  return exists (select 1 from public.onboarding o where o.user_id = uid and o.tutorial_version >= p_version);
+end
+$$;
+
+create or replace function public.complete_tutorial(p_version int default 1) returns void
+language plpgsql security definer set search_path = public as $$
+declare uid uuid := auth.uid();
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  if p_version is null or p_version not between 1 and 1000 then raise exception 'invalid_values'; end if;
+  insert into public.onboarding (user_id, tutorial_version) values (uid, p_version)
+  on conflict (user_id) do update set tutorial_version = greatest(public.onboarding.tutorial_version, excluded.tutorial_version), done_at = now();
+end
+$$;
+
+-- Quanti pasti al giorno fa l'utente (la dieta si adatta; serve ai punti "calorie giuste")
+create or replace function public.set_meals_per_day(p_meals int) returns void
+language plpgsql security definer set search_path = public as $$
+declare uid uuid := auth.uid();
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  if p_meals is null or p_meals not between 1 and 4 then raise exception 'invalid_values'; end if;
+  update public.body_profiles set meals_per_day = p_meals where user_id = uid;
 end
 $$;
 
@@ -1191,7 +1237,8 @@ $$;
 
 revoke execute on function
   public.save_body_profile(text, int, numeric, numeric, numeric, text, text, int, text, int, int, int, int),
-  public.get_body_profile(), public.set_daily_kcal_target(int), public.weight_history(int),
+  public.get_body_profile(), public.set_daily_kcal_target(int), public.set_meals_per_day(int), public.weight_history(int),
+  public.tutorial_status(int), public.complete_tutorial(int),
   public.add_meal(text, int, int, int, int, int, text, jsonb), public.list_meals(date),
   public.delete_meal(uuid), public.consume_ai_quota(),
   public.recent_meals(int), public.meals_week(int), public.save_favorite_meal(text, int, int, int, int, int),
@@ -1201,7 +1248,8 @@ from public, anon, authenticated;
 
 grant execute on function
   public.save_body_profile(text, int, numeric, numeric, numeric, text, text, int, text, int, int, int, int),
-  public.get_body_profile(), public.set_daily_kcal_target(int), public.weight_history(int),
+  public.get_body_profile(), public.set_daily_kcal_target(int), public.set_meals_per_day(int), public.weight_history(int),
+  public.tutorial_status(int), public.complete_tutorial(int),
   public.add_meal(text, int, int, int, int, int, text, jsonb), public.list_meals(date),
   public.delete_meal(uuid), public.consume_ai_quota(),
   public.recent_meals(int), public.meals_week(int), public.save_favorite_meal(text, int, int, int, int, int),
@@ -1218,7 +1266,7 @@ to authenticated;
 --   • pesata del giorno ........................ +3 punti (una al giorno)
 --   • 7 giorni di pesate di fila ............... +10 punti (a ogni settimana piena)
 --   • giorno con le calorie giuste ............. +6 punti (entro ±10% dall'obiettivo) o +3 (entro ±20%),
---                                                con almeno 3 pasti registrati
+--                                                con almeno 3 pasti registrati (meno se fai meno pasti al giorno)
 --   • settimana "nella direzione giusta" ....... +10 punti (media del peso verso l'obiettivo, a ritmo sano)
 -- I punti li assegna il database, una volta sola per giorno. Gli amici vedono SOLO punti, serie e conteggi:
 -- mai il peso né le calorie.
@@ -1323,7 +1371,7 @@ begin
     for d in select generate_series(today - 3, today - 1, interval '1 day')::date loop
       continue when exists (select 1 from public.wellness_points w where w.user_id = uid and w.day = d and w.kind = 'diet');
       select coalesce(sum(m.kcal), 0), count(*) into total, n from public.meals m where m.user_id = uid and m.day = d;
-      continue when n < 3;
+      continue when n < least(3, b.meals_per_day);
       ratio := abs(total - b.daily_kcal_target)::numeric / b.daily_kcal_target;
       pts := case when ratio <= 0.10 then public.setting_int('wellness_diet_points', 6)
                   when ratio <= 0.20 then public.setting_int('wellness_diet_points_close', 3)
@@ -1434,6 +1482,129 @@ from public, anon, authenticated;
 grant execute on function
   public.log_weight(numeric), public.claim_wellness(), public.my_wellness(), public.wellness_leaderboard(text)
 to authenticated;
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- FitArena — link d'invito per aggiungere amici
+--
+-- Di solito NON serve a mano: è già dentro supabase/setup.sql (il file unico). Si può rieseguire senza danni.
+--
+-- Ognuno ha un codice personale (12 caratteri casuali, impossibili da indovinare). Il link
+-- https://tuo-sito/?invite=CODICE si manda su WhatsApp: chi lo apre e accede (o si registra) diventa
+-- amico di chi l'ha mandato, senza cercare il nome utente. Chi ha mandato il link può cambiarlo quando vuole
+-- (il vecchio smette di funzionare). Chi non ha il link non può vedere né indovinare il codice.
+-- ════════════════════════════════════════════════════════════════════════════
+
+create table if not exists public.invite_codes (
+  user_id    uuid primary key references public.profiles (id) on delete cascade,
+  code       text not null unique check (code ~ '^[a-f0-9]{12}$'),
+  uses       int  not null default 0,
+  created_at timestamptz not null default now()
+);
+
+alter table public.invite_codes enable row level security;
+revoke all on public.invite_codes from anon, authenticated;
+
+-- Un codice nuovo, casuale e non ancora usato (non chiamabile dall'app)
+create or replace function public.new_invite_code() returns text
+language plpgsql volatile set search_path = public as $$
+declare c text;
+begin
+  loop
+    c := substr(md5(random()::text || gen_random_uuid()::text || clock_timestamp()::text), 1, 12);
+    exit when not exists (select 1 from public.invite_codes where code = c);
+  end loop;
+  return c;
+end
+$$;
+
+-- Il mio codice (lo crea la prima volta)
+create or replace function public.get_my_invite_code() returns text
+language plpgsql security definer set search_path = public as $$
+declare
+  uid uuid := auth.uid();
+  c text;
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  select code into c from public.invite_codes where user_id = uid;
+  if c is null then
+    insert into public.invite_codes (user_id, code) values (uid, public.new_invite_code())
+    on conflict (user_id) do nothing;
+    select code into c from public.invite_codes where user_id = uid;
+  end if;
+  return c;
+end
+$$;
+
+-- Cambia il mio codice: il link di prima smette di funzionare
+create or replace function public.regenerate_invite_code() returns text
+language plpgsql security definer set search_path = public as $$
+declare
+  uid uuid := auth.uid();
+  c text := public.new_invite_code();
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  insert into public.invite_codes (user_id, code) values (uid, c)
+  on conflict (user_id) do update set code = excluded.code, uses = 0, created_at = now();
+  return c;
+end
+$$;
+
+-- Chi ti ha invitato? Si può chiamare anche senza essere registrati (serve alla pagina di accesso).
+-- Restituisce solo il nome visualizzato, e solo a chi ha già il codice.
+create or replace function public.invite_preview(p_code text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('display_name', p.display_name)
+  from public.invite_codes i join public.profiles p on p.id = i.user_id
+  where lower(trim(p_code)) ~ '^[a-f0-9]{12}$' and i.code = lower(trim(p_code))
+$$;
+
+-- Accetta un invito: diventate amici (subito, senza dover accettare una richiesta).
+-- Risultato: accepted | already_friends | self | not_found
+create or replace function public.accept_invite(p_code text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  uid uuid := auth.uid();
+  v_code text := lower(trim(coalesce(p_code, '')));
+  owner uuid;
+  fid uuid;
+  fstatus text;
+  who record;
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  if v_code !~ '^[a-f0-9]{12}$' then return jsonb_build_object('result', 'not_found'); end if;
+
+  select user_id into owner from public.invite_codes where invite_codes.code = v_code;
+  if owner is null then return jsonb_build_object('result', 'not_found'); end if;
+  select username, display_name into who from public.profiles where id = owner;
+  if owner = uid then return jsonb_build_object('result', 'self', 'display_name', who.display_name, 'username', who.username); end if;
+
+  select f.id, f.status into fid, fstatus from public.friendships f
+  where (f.requester_id = uid and f.addressee_id = owner) or (f.requester_id = owner and f.addressee_id = uid);
+
+  if fid is not null and fstatus = 'accepted' then
+    return jsonb_build_object('result', 'already_friends', 'display_name', who.display_name, 'username', who.username);
+  end if;
+
+  if fid is not null then
+    update public.friendships set status = 'accepted' where id = fid;   -- c'era una richiesta in attesa: ora è accettata
+  else
+    insert into public.friendships (requester_id, addressee_id, status) values (uid, owner, 'accepted');
+  end if;
+  update public.invite_codes set uses = uses + 1 where user_id = owner;
+  return jsonb_build_object('result', 'accepted', 'display_name', who.display_name, 'username', who.username);
+end
+$$;
+
+revoke execute on function
+  public.new_invite_code(), public.get_my_invite_code(), public.regenerate_invite_code(),
+  public.invite_preview(text), public.accept_invite(text)
+from public, anon, authenticated;
+
+grant execute on function
+  public.get_my_invite_code(), public.regenerate_invite_code(), public.accept_invite(text)
+to authenticated;
+-- l'anteprima ("Marco ti ha invitato") si vede già nella pagina di accesso
+grant execute on function public.invite_preview(text) to anon, authenticated;
 
 -- ════════════════════════════════════════════════════════════════════════════
 -- FitArena — sfide tra amici

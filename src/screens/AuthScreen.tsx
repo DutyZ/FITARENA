@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useAuth } from '../auth/context.ts'
 import { AuthFormError } from '../auth/validation.ts'
+import InviteBanner from '../components/InviteBanner.tsx'
 import Logo from '../components/Logo.tsx'
 
 /** Accesso e registrazione. Mostrata a chi non ha ancora fatto il login. */
@@ -106,6 +107,7 @@ export default function AuthScreen() {
           <Logo size={52} />
         </h1>
       <p className="auth__tagline">Allenati a corpo libero con i tuoi amici. Conta solo le ripetizioni fatte bene.</p>
+      <InviteBanner />
 
       <div className="seg" role="tablist" aria-label="Accesso o registrazione">
         <button type="button" role="tab" aria-selected={mode === 'login'} className={'seg__item' + (mode === 'login' ? ' seg__item--active' : '')} onClick={() => switchMode('login')}>

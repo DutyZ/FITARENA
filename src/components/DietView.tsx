@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { GameApiError } from '../game/api.ts'
-import { addMeal, type SavedBody } from '../plan/api.ts'
+import { addMeal, setMealsPerDay, type SavedBody } from '../plan/api.ts'
 import { computeNutrition } from '../plan/body.ts'
 import { alternativesFor, buildDietDay, buildDietWeek, proteinGoal, type DietItem } from '../plan/diet.ts'
 import { isoDay, loadDietPrefs, saveDietPrefs, weekMonday, weekSeed, type DietPrefs } from '../plan/dietPrefs.ts'
@@ -19,7 +19,7 @@ export default function DietView({ body, onEaten }: { body: SavedBody; onEaten?:
   const [busy, setBusy] = useState<Slot | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const opts = useMemo(() => ({ vegetarian: prefs.vegetarian, direction: nutrition.direction }), [prefs.vegetarian, nutrition.direction])
+  const opts = useMemo(() => ({ vegetarian: prefs.vegetarian, direction: nutrition.direction, slots: prefs.slots }), [prefs.vegetarian, nutrition.direction, prefs.slots])
   const monday = useMemo(() => weekMonday(now), [now])
   const week = useMemo(() => buildDietWeek(target, opts, weekSeed(now)), [target, opts, now])
   const date = useMemo(() => {
@@ -37,6 +37,17 @@ export default function DietView({ body, onEaten }: { body: SavedBody; onEaten?:
   const update = (next: DietPrefs) => {
     setPrefs(next)
     saveDietPrefs(next, today)
+  }
+
+  /** Aggiunge o toglie un pasto dalla giornata (almeno uno resta). */
+  const toggleSlot = (slot: Slot) => {
+    const has = prefs.slots.includes(slot)
+    if (has && prefs.slots.length === 1) return
+    const slots = SLOTS.filter((s) => (s === slot ? !has : prefs.slots.includes(s)))
+    update({ ...prefs, slots })
+    setChanging(null)
+    // il database sa quanti pasti fai: per i punti "calorie giuste" ne bastano meno
+    void setMealsPerDay(slots.length).catch(() => {})
   }
 
   const pick = (slot: Slot, recipeId: string) => {
@@ -96,6 +107,24 @@ export default function DietView({ body, onEaten }: { body: SavedBody; onEaten?:
         </p>
       </section>
 
+      <section className="card" aria-label="Pasti al giorno">
+        <h3>Quanti pasti fai?</h3>
+        <div className="slotpick" role="group" aria-label="Pasti della giornata">
+          {SLOTS.map((slot) => (
+            <button key={slot} type="button" aria-pressed={prefs.slots.includes(slot)} className={'slotpick__item' + (prefs.slots.includes(slot) ? ' slotpick__item--on' : '')} onClick={() => toggleSlot(slot)}>
+              {SLOT_LABEL[slot]}
+            </button>
+          ))}
+        </div>
+        <p className="muted">
+          {prefs.slots.length === 4
+            ? 'Quattro pasti al giorno. Se salti la colazione o lo spuntino, toglili: le calorie si ripartiscono sugli altri.'
+            : prefs.slots.length === 1
+              ? 'Un solo pasto abbondante: le calorie del giorno sono tutte lì (lo compongo con più piatti).'
+              : `${prefs.slots.length} pasti al giorno: le calorie si ripartiscono tra questi.`}
+        </p>
+      </section>
+
       <div className="daychips" role="tablist" aria-label="Giorno della settimana">
         {WEEKDAYS.map((name, i) => {
           const d = new Date(monday)
@@ -110,8 +139,8 @@ export default function DietView({ body, onEaten }: { body: SavedBody; onEaten?:
         })}
       </div>
 
-      {SLOTS.map((slot) => {
-        const item = day_.items.find((i) => i.slot === slot)!
+      {day_.items.map((item) => {
+        const slot = item.slot
         const done = eatenSlots.has(slot)
         return (
           <section key={slot} className={'card meal' + (done ? ' meal--done' : '')} aria-label={SLOT_LABEL[slot]}>
@@ -122,6 +151,7 @@ export default function DietView({ body, onEaten }: { body: SavedBody; onEaten?:
               </strong>
             </header>
             <h3 className="meal__name">{item.name}</h3>
+            {item.recipeIds.length > 1 && <p className="meal__big">Pasto abbondante: {item.recipeIds.length} piatti</p>}
             <p className="meal__macros">
               P {Math.round(item.protein)} g · C {Math.round(item.carbs)} g · G {Math.round(item.fat)} g{item.scale !== 1 ? ` · porzione ×${item.scale}` : ''}
             </p>

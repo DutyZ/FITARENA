@@ -129,6 +129,7 @@ supabase/
   schema.sql            tabelle, sicurezza (RLS) e funzioni del gioco
   fitness.sql           dati privati: corpo, peso, pasti, preferiti, esporta/cancella i miei dati (solo tramite funzioni)
   wellness.sql          pesata quotidiana, punti costanza e classifica tra amici
+  invites.sql           link d'invito per aggiungere amici
   challenges.sql        sfide tra amici
   functions/            analyze-meal (foto → calorie con Gemini), parte testabile in _shared/
   game_rules.sql        regole di gioco generate da GAME.md
@@ -179,6 +180,21 @@ Sono stime orientative, non consigli medici.
 - **Nuovo aspetto**: sfondo aurora, card di vetro, barra in basso con indicatore che scivola, numeri che salgono, anelli di
   avanzamento, comparsa a cascata. Si regola in `src/styles.fx.css` (e i colori in `src/theme.ts`); con "riduci movimento"
   attivo sul telefono le animazioni si fermano.
+
+## Pasti a scelta, link d'invito, esempi e tutorial
+
+- **Quanti pasti fai** (Piano → Dieta): togli colazione e spuntino e le calorie si ripartiscono sugli altri (due pasti abbondanti);
+  con un solo pasto il piatto si compone con più piatti ("primo + secondo"), fino a tre. Per i punti "calorie giuste" ne bastano
+  meno se ne fai meno. Logica in `src/plan/diet.ts` (`slots`, `dishesFor`).
+- **Link d'invito** (Classifica → "Invita gli amici con un link"): ognuno ha un codice personale (12 caratteri casuali); il link
+  `https://tuo-sito/?invite=CODICE` si manda su WhatsApp e chi lo apre e accede diventa subito amico. Il codice si può cambiare
+  (il vecchio smette di funzionare). Il codice resta ricordato anche durante registrazione e accesso. Tabelle e funzioni in
+  `supabase/invites.sql`, logica del link in `src/game/invite.ts`.
+- **Esempi animati e video** (Allenamento e "Come si fa" nella scheda): un omino esegue il movimento in loop (`src/exercises/demos.ts`:
+  poche pose per esercizio, gomiti e ginocchia si calcolano da soli) e il link "Guarda un video" apre su YouTube la ricerca
+  dell'esercizio (non ospitiamo video). Per aggiungere un esempio basta una voce in `DEMOS` e il collegamento in `DEMO_FOR_EXERCISE`.
+- **Tutorial**: si vede una volta per account (anche per chi si era già registrato) e non si può saltare; si rivede dal Profilo.
+  Il contenuto è in `src/tutorial/steps.ts`: se lo cambi molto alza `TUTORIAL_VERSION` e tutti lo rivedranno.
 
 ## Altre funzioni
 

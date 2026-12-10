@@ -289,3 +289,33 @@ describe('esportare e cancellare i propri dati', () => {
     await expect(asAnon(db, `select public.delete_my_account('x')`)).rejects.toThrow(/permission denied/i)
   })
 })
+
+describe('tutorial (una volta sola per account)', () => {
+  it('all’inizio non l’ho fatto; dopo averlo completato risulta fatto, su qualunque telefono', async () => {
+    const t = await mkUser(db, 'tut_fit')
+    expect(await rpc(db, t, 'tutorial_status', 1)).toBe(false)
+    await rpc(db, t, 'complete_tutorial', 1)
+    expect(await rpc(db, t, 'tutorial_status', 1)).toBe(true)
+  })
+
+  it('una versione più nuova del tutorial si vede di nuovo, quella vecchia no', async () => {
+    const t = await mkUser(db, 'tut2_fit')
+    await rpc(db, t, 'complete_tutorial', 2)
+    expect(await rpc(db, t, 'tutorial_status', 1)).toBe(true)
+    expect(await rpc(db, t, 'tutorial_status', 2)).toBe(true)
+    expect(await rpc(db, t, 'tutorial_status', 3)).toBe(false)
+    await rpc(db, t, 'complete_tutorial', 1) // rifarlo non fa "tornare indietro"
+    expect(await rpc(db, t, 'tutorial_status', 2)).toBe(true)
+  })
+
+  it('è personale: uno non lo fa per un altro; versioni assurde sono rifiutate; serve il login', async () => {
+    const a = await mkUser(db, 'tut3_fit')
+    const b = await mkUser(db, 'tut4_fit')
+    await rpc(db, a, 'complete_tutorial', 1)
+    expect(await rpc(db, b, 'tutorial_status', 1)).toBe(false)
+    await expect(rpc(db, b, 'complete_tutorial', 0)).rejects.toThrow(/invalid_values/)
+    await expect(rpc(db, b, 'complete_tutorial', 5000)).rejects.toThrow(/invalid_values/)
+    await expect(asAnon(db, `select public.tutorial_status(1)`)).rejects.toThrow(/permission denied/i)
+    await expect(asUser(db, a, 'select * from public.onboarding')).rejects.toThrow(/permission denied/i)
+  })
+})

@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { useAuth } from './auth/context.ts'
 import BottomNav, { type TabId } from './components/BottomNav.tsx'
+import InviteAccept from './components/InviteAccept.tsx'
 import PendingSync from './components/PendingSync.tsx'
+import TutorialGate from './components/TutorialGate.tsx'
 import WellnessClaim from './components/WellnessClaim.tsx'
 import Allenamento from './screens/Allenamento.tsx'
 import AuthScreen from './screens/AuthScreen.tsx'
@@ -39,6 +41,8 @@ export default function App() {
     <div className="app">
       <PendingSync />
       <WellnessClaim />
+      <InviteAccept />
+      <TutorialGate />
       <main className="app__content">
         {tab === 'home' && (
           <Home

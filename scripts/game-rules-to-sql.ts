@@ -10,7 +10,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const gamePath = join(root, 'GAME.md')
 const sqlPath = join(root, 'supabase', 'game_rules.sql')
 const schemaPath = join(root, 'supabase', 'schema.sql')
-const extraPaths = ['fitness.sql', 'wellness.sql', 'challenges.sql'].map((f) => join(root, 'supabase', f))
+const extraPaths = ['fitness.sql', 'wellness.sql', 'invites.sql', 'challenges.sql'].map((f) => join(root, 'supabase', f))
 const setupPath = join(root, 'supabase', 'setup.sql')
 
 try {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { alternativesFor, buildDietDay, buildDietWeek, fitToKcal, itemAt, MAX_SCALE, MIN_SCALE, proteinGoal } from './diet.ts'
+import { activeSlots, alternativesFor, buildDietDay, buildDietWeek, dishesFor, fitToKcal, itemAt, MAX_SCALE, MIN_SCALE, proteinGoal, slotShare } from './diet.ts'
 import { FOODS, isVegetarian, RECIPES, SLOT_SHARE, SLOTS } from './foods.ts'
 
 const TARGETS = [1200, 1500, 1700, 2000, 2500, 3000, 3400]
@@ -140,5 +140,89 @@ describe('proteinGoal', () => {
   it('1,6 g/kg, 1,8 per chi mette massa', () => {
     expect(proteinGoal(70, 'lose')).toBe(112)
     expect(proteinGoal(70, 'gain')).toBe(126)
+  })
+})
+
+describe('pasti a scelta (da 1 a 4)', () => {
+  const total = (d: { kcal: number }) => d.kcal
+
+  it('senza colazione né spuntino: due pasti abbondanti, il totale resta quello', () => {
+    const day = buildDietDay(1700, { slots: ['lunch', 'dinner'] })
+    expect(day.items.map((i) => i.slot)).toEqual(['lunch', 'dinner'])
+    expect(Math.abs(total(day) - 1700) / 1700).toBeLessThanOrEqual(0.05)
+    // le quote si rinormalizzano: pranzo 35/65, cena 30/65
+    expect(slotShare('lunch', { slots: ['lunch', 'dinner'] })).toBeCloseTo(0.35 / 0.65, 5)
+    expect(slotShare('breakfast', { slots: ['lunch', 'dinner'] })).toBe(0)
+  })
+
+  it('un solo pasto abbondante: si compone con più piatti ("A + B")', () => {
+    for (const target of [1500, 1700, 2200, 3000]) {
+      const day = buildDietDay(target, { slots: ['dinner'] })
+      expect(day.items).toHaveLength(1)
+      const meal = day.items[0]
+      expect(Math.abs(meal.kcal - target) / target, `${target}: ${meal.kcal}`).toBeLessThanOrEqual(0.06)
+      expect(meal.recipeIds.length).toBe(dishesFor(target))
+      expect(meal.recipeIds.length).toBeGreaterThan(1)
+      expect(new Set(meal.recipeIds).size).toBe(meal.recipeIds.length)
+      if (meal.recipeIds.length > 1) expect(meal.name).toContain(' + ')
+    }
+  })
+
+  it('quanti piatti servono: massimo 900 kcal ciascuno, fino a 3', () => {
+    expect(dishesFor(500)).toBe(1)
+    expect(dishesFor(900)).toBe(1)
+    expect(dishesFor(901)).toBe(2)
+    expect(dishesFor(1700)).toBe(2)
+    expect(dishesFor(2800)).toBe(3)
+    expect(dishesFor(6000)).toBe(3) // non più di tre piatti
+  })
+
+  it('i pasti normali restano un piatto solo', () => {
+    for (const item of buildDietDay(2000).items) expect(item.recipeIds).toHaveLength(1)
+  })
+
+  it('nessun piatto ha una porzione esagerata', () => {
+    for (const slots of [['dinner'], ['lunch', 'dinner'], ['breakfast', 'lunch', 'dinner']] as const) {
+      for (const target of [1500, 2500, 3500]) {
+        for (const item of buildDietDay(target, { slots }).items) {
+          expect(item.scale).toBeLessThanOrEqual(MAX_SCALE)
+          expect(item.scale).toBeGreaterThanOrEqual(MIN_SCALE)
+        }
+      }
+    }
+  })
+
+  it('vegetariano anche con un solo pasto abbondante', () => {
+    const day = buildDietDay(2000, { slots: ['lunch'], vegetarian: true })
+    for (const id of day.items[0].recipeIds) expect(isVegetarian(RECIPES.find((r) => r.id === id)!)).toBe(true)
+  })
+
+  it('nessun pasto scelto = tutti e quattro', () => {
+    expect(activeSlots({ slots: [] })).toEqual(['breakfast', 'lunch', 'snack', 'dinner'])
+    expect(activeSlots()).toEqual(['breakfast', 'lunch', 'snack', 'dinner'])
+    expect(activeSlots({ slots: ['dinner', 'breakfast'] })).toEqual(['breakfast', 'dinner']) // sempre nell'ordine della giornata
+  })
+
+  it('il piatto scelto per un pasto abbondante è il principale', () => {
+    const day = buildDietDay(1800, { slots: ['dinner'] }, { dinner: 'caprese' })
+    expect(day.items[0].recipeId).toBe('caprese')
+    expect(day.items[0].recipeIds[0]).toBe('caprese')
+  })
+
+  it('la settimana con due pasti: ogni giorno vicino all’obiettivo e con i soli pasti scelti', () => {
+    for (const d of buildDietWeek(1900, { slots: ['lunch', 'dinner'] })) {
+      expect(d.items.map((i) => i.slot)).toEqual(['lunch', 'dinner'])
+      expect(Math.abs(d.kcal - 1900) / 1900).toBeLessThanOrEqual(0.06)
+    }
+  })
+
+  it('le alternative usano la quota giusta (un pasto da solo vale tutto il giorno)', () => {
+    const alone = alternativesFor('dinner', 1800, { slots: ['dinner'] })
+    const normal = alternativesFor('dinner', 1800)
+    expect(Math.max(...alone.map((a) => a.kcal))).toBeGreaterThan(Math.max(...normal.map((a) => a.kcal)))
+  })
+
+  it('l’elenco degli ingredienti di un pasto composto sta nel limite del database (20)', () => {
+    for (const target of [2500, 3200]) expect(buildDietDay(target, { slots: ['dinner'] }).items[0].ingredients.length).toBeLessThanOrEqual(20)
   })
 })

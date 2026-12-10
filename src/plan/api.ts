@@ -21,6 +21,7 @@ interface BodyRow {
   workout_days: number
   exercises_per_session: number
   daily_kcal_target: number | null
+  meals_per_day?: number
   pace: BodyProfile['pace']
   cheat_meals_per_week: number
   cheat_extra_kcal: number
@@ -33,6 +34,8 @@ export interface SavedBody {
   planStartedAt: Date
   /** Le calorie del piano salvate sul server (servono ai punti "calorie giuste"). */
   dailyKcalTarget: number | null
+  /** Pasti al giorno salvati sul server (1-4). */
+  mealsPerDay: number
 }
 
 function fromRow(r: BodyRow): SavedBody {
@@ -53,6 +56,7 @@ function fromRow(r: BodyRow): SavedBody {
     },
     planStartedAt: new Date(`${r.plan_started_at}T00:00:00`),
     dailyKcalTarget: r.daily_kcal_target ?? null,
+    mealsPerDay: r.meals_per_day ?? 4,
   }
 }
 
@@ -86,6 +90,9 @@ export const logWeight = (kg: number) =>
   rpc<{ weighin_points: number; streak_bonus: number; streak: number }>('log_weight', { p_weight_kg: kg })
 
 /** Aggiorna le calorie del piano sul server (dopo una nuova pesata cambiano). */
+/** Quanti pasti al giorno fa (1-4): la dieta e i punti "calorie giuste" si adattano. */
+export const setMealsPerDay = (n: number) => rpc<null>('set_meals_per_day', { p_meals: n })
+
 export const setDailyKcalTarget = (kcal: number) => rpc<null>('set_daily_kcal_target', { p_daily_kcal: kcal })
 
 export interface WeightPoint {

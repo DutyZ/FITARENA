@@ -3,6 +3,7 @@ import { useAuth } from '../auth/context.ts'
 import { BadgeGrid, LevelCard, StreakCard } from '../components/GameCards.tsx'
 import Loadable from '../components/Loadable.tsx'
 import MyDataCard from '../components/MyDataCard.tsx'
+import Tutorial from '../components/Tutorial.tsx'
 import NeedsAccount from '../components/NeedsAccount.tsx'
 import NewPasswordForm from '../components/NewPasswordForm.tsx'
 import { fetchMyProfile, fetchMyStats, fetchRecentWorkouts, GameApiError, updateDisplayName } from '../game/api.ts'
@@ -22,6 +23,7 @@ function ProfiloContent({ userId, email, onSignOut }: { userId: string; email: s
   const profile = useAsync(fetchMyProfile, [userId])
   const stats = useAsync(fetchMyStats, [userId])
   const recent = useAsync(() => fetchRecentWorkouts(12), [userId])
+  const [replay, setReplay] = useState(false)
 
   return (
     <section className="screen">
@@ -99,6 +101,11 @@ function ProfiloContent({ userId, email, onSignOut }: { userId: string; email: s
           <summary>Cambia password</summary>
           <NewPasswordForm submitLabel="Cambia password" />
         </details>
+
+        <button type="button" className="btn btn--ghost" onClick={() => setReplay(true)}>
+          Rivedi il tutorial
+        </button>
+        {replay && <Tutorial replay onDone={() => setReplay(false)} />}
 
         {profile.data && <MyDataCard username={profile.data.username} />}
 

@@ -222,3 +222,40 @@ describe('sicurezza', () => {
     }
   })
 })
+
+describe('pasti al giorno', () => {
+  it('di partenza 4; si cambia da 1 a 4 e si rilegge', async () => {
+    const u = await mkUser(db, 'mpd_we')
+    await saveBody(u)
+    expect(await rpc(db, u, 'get_body_profile')).toMatchObject({ meals_per_day: 4 })
+    await rpc(db, u, 'set_meals_per_day', 2)
+    expect(await rpc(db, u, 'get_body_profile')).toMatchObject({ meals_per_day: 2 })
+    await expect(rpc(db, u, 'set_meals_per_day', 0)).rejects.toThrow(/invalid_values/)
+    await expect(rpc(db, u, 'set_meals_per_day', 5)).rejects.toThrow(/invalid_values/)
+  })
+
+  it('chi fa due pasti abbondanti prende i punti "calorie giuste" con due pasti', async () => {
+    const two = await mkUser(db, 'two_we')
+    await saveBody(two, { kcal: 2000 })
+    await rpc(db, two, 'set_meals_per_day', 2)
+    await meals(two, 1, [1000, 1000])
+    expect((await rpc<any>(db, two, 'claim_wellness')).total).toBe(6)
+
+    const four = await mkUser(db, 'four_we')
+    await saveBody(four, { kcal: 2000 })
+    await meals(four, 1, [1000, 1000]) // con 4 pasti al giorno due soli pasti non bastano
+    expect((await rpc<any>(db, four, 'claim_wellness')).total).toBe(0)
+  })
+
+  it('chi fa un solo pasto: ne basta uno', async () => {
+    const one = await mkUser(db, 'one_we')
+    await saveBody(one, { kcal: 2000 })
+    await rpc(db, one, 'set_meals_per_day', 1)
+    await meals(one, 1, [2050])
+    expect((await rpc<any>(db, one, 'claim_wellness')).total).toBe(6)
+  })
+
+  it('serve il login e un profilo', async () => {
+    await expect(asAnon(db, `select public.set_meals_per_day(2)`)).rejects.toThrow(/permission denied/i)
+  })
+})

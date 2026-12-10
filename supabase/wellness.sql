@@ -7,7 +7,7 @@
 --   • pesata del giorno ........................ +3 punti (una al giorno)
 --   • 7 giorni di pesate di fila ............... +10 punti (a ogni settimana piena)
 --   • giorno con le calorie giuste ............. +6 punti (entro ±10% dall'obiettivo) o +3 (entro ±20%),
---                                                con almeno 3 pasti registrati
+--                                                con almeno 3 pasti registrati (meno se fai meno pasti al giorno)
 --   • settimana "nella direzione giusta" ....... +10 punti (media del peso verso l'obiettivo, a ritmo sano)
 -- I punti li assegna il database, una volta sola per giorno. Gli amici vedono SOLO punti, serie e conteggi:
 -- mai il peso né le calorie.
@@ -112,7 +112,7 @@ begin
     for d in select generate_series(today - 3, today - 1, interval '1 day')::date loop
       continue when exists (select 1 from public.wellness_points w where w.user_id = uid and w.day = d and w.kind = 'diet');
       select coalesce(sum(m.kcal), 0), count(*) into total, n from public.meals m where m.user_id = uid and m.day = d;
-      continue when n < 3;
+      continue when n < least(3, b.meals_per_day);
       ratio := abs(total - b.daily_kcal_target)::numeric / b.daily_kcal_target;
       pts := case when ratio <= 0.10 then public.setting_int('wellness_diet_points', 6)
                   when ratio <= 0.20 then public.setting_int('wellness_diet_points_close', 3)

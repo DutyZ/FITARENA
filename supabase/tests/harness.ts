@@ -47,6 +47,7 @@ export async function createDb(): Promise<Db> {
   await db.exec(readFileSync(join(root, 'schema.sql'), 'utf8'))
   await db.exec(readFileSync(join(root, 'fitness.sql'), 'utf8'))
   await db.exec(readFileSync(join(root, 'wellness.sql'), 'utf8'))
+  await db.exec(readFileSync(join(root, 'invites.sql'), 'utf8'))
   await db.exec(readFileSync(join(root, 'challenges.sql'), 'utf8'))
   await db.exec(readFileSync(join(root, 'game_rules.sql'), 'utf8'))
   return db
