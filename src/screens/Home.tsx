@@ -35,7 +35,7 @@ function HomeContent({ userId, onTrain, onOpenRecap, onOpenPlan }: Props & { use
         <Logo size={30} />
       </div>
       <h1 className="screen__title">Ciao{profile.data ? `, ${profile.data.display_name}` : ''}</h1>
-      <div className="stack">
+      <div className="stack home">
         <Loadable state={stats}>
           {(s) => (
             <>

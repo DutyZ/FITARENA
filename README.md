@@ -215,12 +215,14 @@ Logica in `src/components/ManualTracker.tsx` e `src/game/manual.ts`; regole nel 
 
 ## Su tablet e computer
 
-La stessa pagina si adatta a ogni schermo (`src/styles.desktop.css`, caricato per ultimo):
+La stessa pagina si adatta a ogni schermo (`src/styles.desktop.css`, caricato per ultimo), con una **griglia** vera: le card
+di una riga sono allineate e della stessa altezza.
 - **telefono** (sotto 720 px): come sempre, una colonna con la barra in basso;
-- **tablet** (da 720 px): contenuto più largo, le card su **due colonne**, barra in basso centrata;
-- **computer** (da 1024 px): **menu a sinistra** con il logo (la "pillola" scivola in verticale), area principale ampia, card su
-  due colonne; in Allenamento il **video a sinistra** e conteggi/salvataggio a destra; riquadro della webcam già orizzontale;
-- **schermi molto larghi**: il contenuto resta a larghezza comoda (circa 1180 px), senza stirarsi.
+- **tablet** (da 720 px): card su **due colonne**; la **Home** diventa una dashboard (serie e livello affiancati, due
+  contatori, "Oggi in scheda" e "Costanza" affiancati, i due pulsanti affiancati);
+- **computer** (da 1024 px): **menu a sinistra** con il logo (la "pillola" scivola in verticale) e contenuto a **tutta
+  larghezza**, con tante colonne (da almeno 360 px) quante ne entrano; in Allenamento il **video a sinistra** e
+  conteggi/salvataggio a destra, con il riquadro della webcam già orizzontale.
 Sul computer si usa la webcam: la guida dice "telefono" ma vale lo stesso (appoggia il portatile e allontanati finché non ti
 vede dalla testa ai piedi). Come per il telefono, si può installare come app dal menu del browser.
 

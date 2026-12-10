@@ -1,7 +1,7 @@
 /* ═════════ Tablet e computer ═════════
    L'app nasce per il telefono (una colonna, barra in basso). Qui la si adatta agli schermi larghi:
-   - da 720 px (tablet): contenuto più largo e card su due colonne, barra in basso centrata;
-   - da 1024 px (computer): menu a sinistra con il logo e area principale ampia;
+   - da 720 px (tablet): card su due colonne, righe allineate; la Home diventa una "dashboard";
+   - da 1024 px (computer): menu a sinistra con il logo, contenuto a tutta larghezza, tante colonne quante ne entrano.
    Sotto i 720 px non cambia nulla. Si carica per ultimo, quindi vince sugli altri file. */
 
 /* il menu laterale esiste solo su schermi larghi: sul telefono il suo contenitore sparisce e resta la barra in basso */
@@ -16,7 +16,7 @@
 /* ───── Tablet ───── */
 @media (min-width: 720px) {
   .app--shell {
-    max-width: 920px;
+    max-width: 1000px;
   }
 
   .app--shell .app__content {
@@ -24,35 +24,66 @@
     padding-right: 32px;
   }
 
-  /* le card si dispongono in colonne (come in una rivista: niente buchi tra card alte e basse) */
+  /* una griglia vera: le card di una riga hanno la stessa altezza e sono allineate */
   .app--shell .stack {
-    display: block;
-    column-count: 2;
-    column-gap: 18px;
-  }
-
-  .app--shell .stack > * {
-    break-inside: avoid;
-    margin-bottom: 18px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    align-items: stretch;
   }
 
   /* pulsanti, avvisi, selettori e messaggi occupano tutta la riga */
   .app--shell .stack > :not(.card):not(section) {
-    column-span: all;
-  }
-
-  /* "column-span" vale solo per elementi a blocco: i pulsanti (di solito "in linea") vanno resi a blocco */
-  .app--shell .stack > .btn {
-    display: flex;
-    width: 100%;
-    justify-content: center;
+    grid-column: 1 / -1;
   }
 
   /* i blocchi "stack" annidati (le sezioni del Piano) occupano tutta la riga e hanno le loro colonne */
-  .app--shell .stack > .stack,
-  .app--shell .stack > .card--wide {
-    column-span: all;
+  .app--shell .stack > .stack {
+    grid-column: 1 / -1;
     margin-top: 0;
+  }
+
+  /* l'intestazione del Piano (fase e rinnovo) sta su tutta la riga, non in una colonna stretta e alta */
+  .app--shell .stack > .plan__head {
+    grid-column: 1 / -1;
+  }
+
+  /* una card sola (es. il modulo dei dati): non stirarla su tutta la larghezza */
+  .app--shell .stack > .card:only-child {
+    grid-column: 1 / -1;
+    max-width: 760px;
+  }
+
+  /* ───── Home: una dashboard su 12 colonne ───── */
+  .app--shell .stack.home {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+
+  .app--shell .stack.home > * {
+    grid-column: 1 / -1;
+  }
+
+  .app--shell .stack.home > .streak {
+    grid-column: span 5;
+  }
+
+  .app--shell .stack.home > .level {
+    grid-column: span 7;
+  }
+
+  .app--shell .stack.home > .card:not(.streak):not(.level) {
+    grid-column: span 6;
+  }
+
+  .app--shell .stack.home > .btn {
+    grid-column: span 6;
+  }
+
+  /* le due card della stessa riga si riempiono in altezza */
+  .app--shell .stack.home > .card:not(.streak):not(.level) {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
   }
 
   .app--shell .syncbar {
@@ -79,7 +110,7 @@
     display: grid;
     grid-template-columns: 252px minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
-    max-width: 1560px;
+    max-width: 1920px;
   }
 
   .app--shell > .sidebar {
@@ -142,17 +173,18 @@
     }
   }
 
+  /* il contenuto riempie tutta la larghezza: tante colonne da almeno 360 px quante ne entrano */
   .app--shell .screen {
-    max-width: 1180px;
-    margin: 0 auto;
+    max-width: none;
   }
 
   .app--shell .stack {
-    column-gap: 20px;
+    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+    gap: 20px;
   }
 
-  .app--shell .stack > * {
-    margin-bottom: 20px;
+  .app--shell .stack.home {
+    gap: 20px;
   }
 
   .app--shell .syncbar {
