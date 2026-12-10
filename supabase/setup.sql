@@ -97,6 +97,12 @@ create table if not exists public.workouts (
   -- Giorno "di calendario" nel fuso dell'app (serve per le serie giornaliere)
   day           date not null
 );
+-- Come è stato registrato: con la telecamera (ripetizioni controllate dall'app) o a mano (telecamera spenta).
+-- Quelli a mano valgono meno punti e non contano per badge sulle ripetizioni né per le sfide a ripetizioni.
+alter table public.workouts add column if not exists source text not null default 'camera';
+alter table public.workouts drop constraint if exists workouts_source_check;
+alter table public.workouts add constraint workouts_source_check check (source in ('camera', 'manual'));
+
 -- Codice scelto dall'app per ogni salvataggio: se la rete cade e l'app riprova, il database riconosce il doppione
 alter table public.workouts add column if not exists client_id uuid;
 create unique index if not exists workouts_client_id on public.workouts (user_id, client_id) where client_id is not null;
@@ -246,10 +252,10 @@ declare
 begin
   select
     count(*)::int                                                          as workouts,
-    coalesce(sum(w.valid_reps), 0)::int                                    as valid_reps,
+    coalesce(sum(w.valid_reps) filter (where w.source = 'camera'), 0)::int as valid_reps,
     coalesce(sum(w.points), 0)::int                                        as points,
-    coalesce(max(w.seconds) filter (where w.exercise = 'plank'), 0)::int   as plank_seconds,
-    coalesce(max(w.valid_reps) filter (where w.rejected_reps = 0), 0)::int as clean_reps,
+    coalesce(max(w.seconds) filter (where w.exercise = 'plank' and w.source = 'camera'), 0)::int as plank_seconds,
+    coalesce(max(w.valid_reps) filter (where w.rejected_reps = 0 and w.source = 'camera'), 0)::int as clean_reps,
     count(distinct w.exercise)::int                                        as exercises
   into m
   from public.workouts w where w.user_id = p_uid;
@@ -281,17 +287,22 @@ $$;
 
 -- L'UNICO modo per registrare un allenamento. I punti NON arrivano dall'app: li calcola questa
 -- funzione con le regole della tabella exercise_rules.
--- Versione precedente (senza codice anti-doppione): la tolgo, altrimenti resterebbe come doppione della funzione
+-- Versioni precedenti: le tolgo, altrimenti resterebbero come doppioni della funzione
 drop function if exists public.submit_workout(text, int, int, int);
+drop function if exists public.submit_workout(text, int, int, int, uuid);
 
 create or replace function public.submit_workout(
-  p_exercise text, p_valid_reps int, p_rejected_reps int, p_seconds int, p_client_id uuid default null
+  p_exercise text, p_valid_reps int, p_rejected_reps int, p_seconds int, p_client_id uuid default null,
+  p_manual boolean default false
 ) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
   uid uuid := auth.uid();
   r public.exercise_rules%rowtype;
   pts int;
+  full_pts int;
+  used_manual int;
+  manual_cap int := public.setting_int('manual_daily_points_cap', 60);
   wid uuid;
   total_before int;
   total_after int;
@@ -325,6 +336,9 @@ begin
     raise exception 'invalid_values';
   end if;
 
+  -- Senza telecamera non esistono ripetizioni "scartate": l'app non le può controllare
+  if p_manual and p_rejected_reps <> 0 then raise exception 'invalid_values'; end if;
+
   if r.kind = 'reps' then
     if p_valid_reps + p_rejected_reps = 0 then raise exception 'empty_workout'; end if;
     if p_valid_reps > public.setting_int('max_reps_per_workout', 500)
@@ -350,12 +364,23 @@ begin
   else
     pts := p_seconds / r.seconds_per_point; -- divisione intera = arrotonda per difetto
   end if;
+  full_pts := pts;
+
+  -- Allenamento a mano (telecamera spenta): punti ridotti (di solito la metà) e un tetto giornaliero
+  if p_manual then
+    pts := (pts * public.setting_int('manual_points_percent', 50)) / 100;
+    select coalesce(sum(w.points), 0)::int into used_manual from public.workouts w
+      where w.user_id = uid and w.source = 'manual' and w.day = public.today_local();
+    if used_manual >= manual_cap then raise exception 'manual_cap_reached'; end if;
+    pts := least(pts, manual_cap - used_manual);
+  end if;
 
   select coalesce(sum(w.points), 0)::int into total_before from public.workouts w where w.user_id = uid;
   level_before := (public.level_info(total_before) ->> 'level')::int;
 
-  insert into public.workouts (user_id, exercise, valid_reps, rejected_reps, seconds, points, day, client_id)
-  values (uid, p_exercise, p_valid_reps, p_rejected_reps, p_seconds, pts, public.today_local(), p_client_id)
+  insert into public.workouts (user_id, exercise, valid_reps, rejected_reps, seconds, points, day, client_id, source)
+  values (uid, p_exercise, p_valid_reps, p_rejected_reps, p_seconds, pts, public.today_local(), p_client_id,
+          case when p_manual then 'manual' else 'camera' end)
   returning id into wid;
 
   new_badges := public.award_badges(uid);
@@ -370,7 +395,10 @@ begin
     'level',        level_after,
     'leveled_up',   coalesce((level_after ->> 'level')::int, 0) > coalesce(level_before, 0),
     'new_badges',   new_badges,
-    'streak',       jsonb_build_object('current', streak.current_streak, 'longest', streak.longest_streak)
+    'streak',       jsonb_build_object('current', streak.current_streak, 'longest', streak.longest_streak),
+    'manual',       p_manual,
+    -- true se il tetto giornaliero degli allenamenti a mano ha tolto dei punti
+    'capped',       p_manual and pts < (full_pts * public.setting_int('manual_points_percent', 50)) / 100
   );
 end
 $$;
@@ -395,6 +423,7 @@ begin
            'points',        coalesce(sum(w.points), 0),
            'valid_reps',    coalesce(sum(w.valid_reps), 0),
            'rejected_reps', coalesce(sum(w.rejected_reps), 0),
+           'manual_reps',   coalesce(sum(w.valid_reps) filter (where w.source = 'manual'), 0),
            'seconds',       coalesce(sum(w.seconds), 0),
            'workouts',      count(*),
            'active_days',   count(distinct w.day)),
@@ -453,8 +482,8 @@ language sql stable security definer set search_path = public as $$
   with agg as (
     select w.user_id as uid,
            sum(w.points)::int as pts,
-           sum(w.valid_reps)::int as vr,
-           coalesce(sum(w.seconds) filter (where w.exercise = 'plank'), 0)::int as ps,
+           coalesce(sum(w.valid_reps) filter (where w.source = 'camera'), 0)::int as vr,
+           coalesce(sum(w.seconds) filter (where w.exercise = 'plank' and w.source = 'camera'), 0)::int as ps,
            count(*)::int as n
     from public.workouts w
     where w.user_id in (select public.circle_of(p_uid)) and w.created_at >= p_start and w.created_at < p_end
@@ -709,7 +738,7 @@ alter default privileges in schema public revoke all on tables from anon, authen
 
 grant execute on function public.username_available(text)                 to anon, authenticated;
 grant execute on function public.is_friend(uuid)                          to authenticated;
-grant execute on function public.submit_workout(text, int, int, int, uuid) to authenticated;
+grant execute on function public.submit_workout(text, int, int, int, uuid, boolean) to authenticated;
 grant execute on function public.my_stats()                               to authenticated;
 grant execute on function public.leaderboard(text)                        to authenticated;
 grant execute on function public.recap(text, int)                         to authenticated;
@@ -1715,6 +1744,8 @@ begin
                      from public.workouts w
                      where w.user_id = m.user_id and w.created_at >= c.starts_at and w.created_at < c.ends_at
                        and (c.exercise is null or w.exercise = c.exercise)
+                       -- nelle sfide a ripetizioni o secondi contano solo gli allenamenti con la telecamera (quelli a mano non si possono controllare)
+                       and (c.exercise is null or w.source = 'camera')
                    ) else 0 end as score
             from public.challenge_members m join public.profiles p on p.id = m.user_id
             where m.challenge_id = c.id and m.status <> 'declined'
@@ -1823,7 +1854,9 @@ insert into public.game_settings (key, value, note) values
   ('max_reps_per_workout', '500', 'Massimo di ripetizioni (valide o scartate) in un solo salvataggio'),
   ('max_workout_seconds', '14400', 'Durata massima di una sessione a ripetizioni (4 ore)'),
   ('max_plank_seconds', '3600', 'Durata massima di un plank (1 ora)'),
-  ('max_workouts_per_hour', '30', 'Massimo di salvataggi per utente in un''ora')
+  ('max_workouts_per_hour', '30', 'Massimo di salvataggi per utente in un''ora'),
+  ('manual_points_percent', '50', 'Allenamenti a mano (telecamera spenta): percentuale dei punti normali'),
+  ('manual_daily_points_cap', '60', 'Allenamenti a mano: massimo di punti al giorno')
 on conflict (key) do update set value = excluded.value, note = excluded.note;
 
 -- ───────────── Controllo finale ─────────────

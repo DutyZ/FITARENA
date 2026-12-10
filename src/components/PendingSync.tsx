@@ -18,7 +18,7 @@ export default function PendingSync() {
     running.current = true
     try {
       const r = await flushQueue(
-        (i) => submitWorkout(i.exercise, i.validReps, i.rejectedReps, i.seconds, i.clientId),
+        (i) => submitWorkout(i.exercise, i.validReps, i.rejectedReps, i.seconds, i.clientId, i.manual === true),
         (e) => e instanceof GameApiError && isRetryableCode(e.code),
       )
       setPending(r.kept)

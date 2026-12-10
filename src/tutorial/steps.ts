@@ -43,6 +43,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
       'Piegamenti, squat, addominali, plank, affondi e ponte glutei. Per ognuno trovi l’esempio animato e un link per guardare un video.',
       'Se una ripetizione non va bene (non sei sceso abbastanza, schiena inarcata…) viene scartata e l’app ti dice perché.',
       'Alla fine premi “Salva allenamento”: i punti li calcola il server, nessuno può barare.',
+      'Non vuoi usare la telecamera? Scegli “Senza telecamera” in Allenamento: conti tu con un tocco o un cronometro, ma i punti valgono la metà e c’è un limite al giorno.',
     ],
   },
   {

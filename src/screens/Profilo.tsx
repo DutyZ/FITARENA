@@ -123,8 +123,10 @@ function labelOf(stats: MyStats | null, exercise: string): string {
 
 function Totals({ stats }: { stats: MyStats }) {
   const t = stats.totals
-  const done = t.valid_reps + t.rejected_reps
-  const accuracy = done > 0 ? Math.round((t.valid_reps / done) * 100) : null
+  // la precisione si calcola solo sulle ripetizioni controllate dalla telecamera
+  const valid = t.valid_reps - (t.manual_reps ?? 0)
+  const done = valid + t.rejected_reps
+  const accuracy = done > 0 ? Math.round((valid / done) * 100) : null
   const items: [string, string | number][] = [
     ['Punti', t.points],
     ['Allenamenti', t.workouts],

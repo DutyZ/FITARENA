@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react'
 import { useAuth } from '../auth/context.ts'
 import { EXERCISES, type ExerciseId, type ExerciseState } from '../exercises/index.ts'
-import { fetchExerciseRules, GameApiError, submitWorkout } from '../game/api.ts'
+import { fetchExerciseRules, fetchManualRules, GameApiError, submitWorkout } from '../game/api.ts'
 import { celebrationsFor } from '../game/celebrations.ts'
+import { DEFAULT_MANUAL_RULES, previewManualPoints } from '../game/manual.ts'
 import { enqueue } from '../game/offlineQueue.ts'
 import { computePoints, describeRule } from '../game/scoring.ts'
 import type { SubmitResult } from '../game/types.ts'
@@ -18,10 +19,12 @@ interface Props {
   getDurationSec: () => number
   /** Chiamata dopo un salvataggio riuscito: azzera i contatori. */
   onSaved: () => void
+  /** Allenamento senza telecamera: i punti sono ridotti e c'è un tetto giornaliero. */
+  manual?: boolean
 }
 
 /** Anteprima dei punti, pulsante "Salva" e festa finale (punti, livello, serie, badge nuovi). */
-export default function SaveWorkout({ exerciseId, state, getDurationSec, onSaved }: Props) {
+export default function SaveWorkout({ exerciseId, state, getDurationSec, onSaved, manual = false }: Props) {
   const { user } = useAuth()
   const exercise = EXERCISES[exerciseId]
   const [saving, setSaving] = useState(false)
@@ -36,19 +39,22 @@ export default function SaveWorkout({ exerciseId, state, getDurationSec, onSaved
 
   const rules = useAsync(() => (user ? fetchExerciseRules() : Promise.resolve([])), [user?.id])
   const rule = rules.data?.find((r) => r.exercise === exerciseId) ?? null
+  const manualRules = useAsync(() => (user && manual ? fetchManualRules() : Promise.resolve(DEFAULT_MANUAL_RULES)), [user?.id, manual])
 
   const payload = toWorkoutPayload(exercise.kind, state, getDurationSec())
-  const preview = rule && payload ? computePoints(rule, payload.validReps, payload.seconds) : null
+  const full = rule && payload ? computePoints(rule, payload.validReps, payload.seconds) : null
+  const manualPreview = full !== null && manual ? previewManualPoints(full, manualRules.data ?? DEFAULT_MANUAL_RULES) : null
+  const preview = manualPreview ? manualPreview.points : full
 
   async function save() {
     if (!payload || saving) return
     setSaving(true)
     setError(null)
-    const key = JSON.stringify([exerciseId, payload])
+    const key = JSON.stringify([exerciseId, payload, manual])
     if (attempt.current?.key !== key) attempt.current = { key, id: crypto.randomUUID() }
     const clientId = attempt.current.id
     try {
-      const r = await submitWorkout(exerciseId, payload.validReps, payload.rejectedReps, payload.seconds, clientId)
+      const r = await submitWorkout(exerciseId, payload.validReps, payload.rejectedReps, payload.seconds, clientId, manual)
       attempt.current = null
       setResult(r)
       setSeen(0)
@@ -57,7 +63,7 @@ export default function SaveWorkout({ exerciseId, state, getDurationSec, onSaved
     } catch (e) {
       if (e instanceof GameApiError && e.code === 'network') {
         // Senza rete: lo tengo sul telefono e lo invio appena si torna online
-        const stored = enqueue({ clientId, exercise: exerciseId, ...payload, queuedAt: Date.now() })
+        const stored = enqueue({ clientId, exercise: exerciseId, ...payload, queuedAt: Date.now(), manual })
         if (stored) {
           attempt.current = null
           setQueued(true)
@@ -112,6 +118,11 @@ export default function SaveWorkout({ exerciseId, state, getDurationSec, onSaved
               'Calcolo i punti…'
             )}
             {rule && <small>{describeRule(rule)}</small>}
+            {manual && (
+              <small>
+                Senza telecamera i punti sono ridotti (da {full ?? 0} a {preview ?? 0}), con un limite giornaliero di {(manualRules.data ?? DEFAULT_MANUAL_RULES).dailyCap}.{manualPreview?.capped ? ' Oggi arrivi al limite.' : ''}
+              </small>
+            )}
           </p>
           {error && (
             <p className="form__error" role="alert">
@@ -137,6 +148,11 @@ function SavedCard({ result, onClose }: { result: SubmitResult; onClose: () => v
       <p className="saved__points">
         +{result.points} <span>{result.points === 1 ? 'punto' : 'punti'}</span>
       </p>
+      {result.manual && (
+        <p className="saved__line">
+          Registrato senza telecamera: punti ridotti.{result.capped ? ' Hai raggiunto il limite di oggi: con la telecamera puoi continuare.' : ''}
+        </p>
+      )}
       <p className="saved__line">
         Totale <strong>{result.total_points}</strong> · Livello {level.level} <strong>{level.name}</strong>
       </p>

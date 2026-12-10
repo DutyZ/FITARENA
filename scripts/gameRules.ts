@@ -35,7 +35,7 @@ export interface GameRules {
 
 const EXERCISE_IDS = ['pushup', 'squat', 'situp', 'plank', 'lunge', 'bridge']
 const BADGE_METRICS = ['workouts', 'valid_reps', 'points', 'plank_seconds', 'streak', 'clean_reps', 'exercises']
-const INT_SETTINGS = ['streak_min_points', 'max_reps_per_workout', 'max_workout_seconds', 'max_plank_seconds', 'max_workouts_per_hour']
+const INT_SETTINGS = ['streak_min_points', 'max_reps_per_workout', 'max_workout_seconds', 'max_plank_seconds', 'max_workouts_per_hour', 'manual_points_percent', 'manual_daily_points_cap']
 
 interface Table {
   header: string[]

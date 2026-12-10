@@ -41,6 +41,10 @@ export interface SubmitResult {
   streak: { current: number; longest: number }
   /** true se il database aveva già questo salvataggio (l'app aveva riprovato): non è stato contato di nuovo. */
   duplicate?: boolean
+  /** Registrato senza telecamera: punti ridotti. */
+  manual?: boolean
+  /** Il tetto giornaliero degli allenamenti a mano ha tolto dei punti. */
+  capped?: boolean
 }
 
 export interface ChallengeMember {
@@ -119,6 +123,8 @@ export interface MyStats {
     points: number
     valid_reps: number
     rejected_reps: number
+    /** Ripetizioni registrate a mano (non controllate dalla telecamera): servono a calcolare la precisione. */
+    manual_reps?: number
     seconds: number
     workouts: number
     active_days: number

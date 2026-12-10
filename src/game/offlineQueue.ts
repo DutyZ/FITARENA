@@ -8,6 +8,8 @@ export interface PendingWorkout {
   rejectedReps: number
   seconds: number
   queuedAt: number
+  /** Registrato senza telecamera. */
+  manual?: boolean
 }
 
 export interface Store {
@@ -28,7 +30,8 @@ const isPending = (v: unknown): v is PendingWorkout => {
     Number.isInteger(o.validReps) &&
     Number.isInteger(o.rejectedReps) &&
     Number.isInteger(o.seconds) &&
-    typeof o.queuedAt === 'number'
+    typeof o.queuedAt === 'number' &&
+    (o.manual === undefined || typeof o.manual === 'boolean')
   )
 }
 

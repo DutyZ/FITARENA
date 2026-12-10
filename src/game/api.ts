@@ -1,4 +1,5 @@
 import { requireClient } from '../lib/supabase.ts'
+import { parseManualRules, type ManualRules } from './manual.ts'
 import type {
   ExerciseRule,
   Friend,
@@ -49,6 +50,7 @@ const MESSAGES: Record<string, string> = {
   bad_request: 'La foto non è valida. Riprova con un’altra.',
   not_a_friend: 'Puoi sfidare solo i tuoi amici.',
   confirmation_mismatch: 'Il nome utente scritto non corrisponde: non ho cancellato nulla.',
+  manual_cap_reached: 'Hai raggiunto il limite di punti di oggi per gli allenamenti senza telecamera. Con la telecamera puoi continuare.',
   too_many_favorites: 'Hai già 30 preferiti: toglierne uno per aggiungerne altri.',
   too_many_challenges: 'Hai già troppe sfide in corso: aspetta che finisca una.',
 }
@@ -77,10 +79,18 @@ export async function fetchExerciseRules(): Promise<ExerciseRule[]> {
   return data as ExerciseRule[]
 }
 
+/** Le regole degli allenamenti a mano (percentuale dei punti e tetto giornaliero), dalle impostazioni del gioco. */
+export async function fetchManualRules(): Promise<ManualRules> {
+  const { data, error } = await requireClient().from('game_settings').select('key, value')
+  if (error) throw new GameApiError(codeOf(error), error)
+  return parseManualRules((data ?? []) as { key: string; value: string }[])
+}
+
 /** Salva un allenamento. I punti NON si passano: li calcola il database. */
-export function submitWorkout(exercise: string, validReps: number, rejectedReps: number, seconds: number, clientId?: string): Promise<SubmitResult> {
+export function submitWorkout(exercise: string, validReps: number, rejectedReps: number, seconds: number, clientId?: string, manual = false): Promise<SubmitResult> {
   return rpc<SubmitResult>('submit_workout', {
     p_client_id: clientId ?? null,
+    p_manual: manual,
     p_exercise: exercise,
     p_valid_reps: validReps,
     p_rejected_reps: rejectedReps,

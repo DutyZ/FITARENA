@@ -107,6 +107,8 @@ begin
                      from public.workouts w
                      where w.user_id = m.user_id and w.created_at >= c.starts_at and w.created_at < c.ends_at
                        and (c.exercise is null or w.exercise = c.exercise)
+                       -- nelle sfide a ripetizioni o secondi contano solo gli allenamenti con la telecamera (quelli a mano non si possono controllare)
+                       and (c.exercise is null or w.source = 'camera')
                    ) else 0 end as score
             from public.challenge_members m join public.profiles p on p.id = m.user_id
             where m.challenge_id = c.id and m.status <> 'declined'

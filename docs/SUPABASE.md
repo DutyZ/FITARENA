@@ -28,7 +28,7 @@ da copiare in un file `.env` (che **non va mai committato**: è già escluso da 
 
    | esercizi | livelli | badge | impostazioni | esito |
    | --- | --- | --- | --- | --- |
-   | 6 | 10 | 17 | 6 | tutto pronto: ora puoi usare l'app |
+   | 6 | 10 | 17 | 8 | tutto pronto: ora puoi usare l'app |
 
    Se vedi questa riga, tabelle, regole di sicurezza, funzioni, punteggi, livelli e badge sono installati. Niente altro da fare qui.
 

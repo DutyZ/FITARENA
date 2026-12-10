@@ -1313,3 +1313,74 @@ select:focus-visible {
     transform: translateY(-10px) rotate(3deg);
   }
 }
+
+/* Allenamento senza telecamera */
+.manual {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.manual__note {
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.tap {
+  display: flex;
+  width: 100%;
+  min-height: 200px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: radial-gradient(80% 80% at 50% 30%, color-mix(in srgb, var(--accent) 22%, transparent), color-mix(in srgb, var(--surface) 80%, transparent));
+  border: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  border-radius: 28px;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.12s, box-shadow 0.2s;
+  box-shadow: 0 0 40px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.tap:active:not(.tap--time) {
+  transform: scale(0.97);
+}
+
+.tap__count {
+  font-size: 5.5rem;
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  animation: tap-pop 0.25s ease-out;
+}
+
+.tap--time {
+  cursor: default;
+}
+
+.tap--time .tap__count {
+  animation: none;
+}
+
+.tap--running {
+  border-color: var(--accent);
+  animation: glow-pulse 2s ease-in-out infinite;
+}
+
+.tap small {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+@keyframes tap-pop {
+  from {
+    transform: scale(1.25);
+  }
+  to {
+    transform: scale(1);
+  }
+}

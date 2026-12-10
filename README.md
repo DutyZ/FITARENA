@@ -196,6 +196,18 @@ Sono stime orientative, non consigli medici.
 - **Tutorial**: si vede una volta per account (anche per chi si era già registrato) e non si può saltare; si rivede dal Profilo.
   Il contenuto è in `src/tutorial/steps.ts`: se lo cambi molto alza `TUTORIAL_VERSION` e tutti lo rivedranno.
 
+## Allenarsi senza telecamera
+
+In Allenamento, **"Senza telecamera"** (si ricorda per la volta dopo): un grande pulsante da toccare a ogni ripetizione (con
+−1 e +5) oppure un cronometro per il plank, con l'esempio animato dell'esercizio. Poiché l'app non può controllare le
+ripetizioni:
+- i punti valgono la **metà** (`manual_points_percent` in [GAME.md](GAME.md)) e c'è un **tetto di 60 punti al giorno**
+  (`manual_daily_points_cap`); i punti li calcola il database come sempre;
+- le ripetizioni a mano **non contano** per i badge sulle ripetizioni, per la colonna "rip." della classifica, per la precisione
+  nel Profilo né per le **sfide a ripetizioni o secondi** (nelle sfide "a punti" sì, già ridotti);
+- non esistono ripetizioni "scartate" a mano; il salvataggio funziona anche senza rete come gli altri.
+Logica in `src/components/ManualTracker.tsx` e `src/game/manual.ts`; regole nel database in `submit_workout` (`supabase/schema.sql`).
+
 ## Altre funzioni
 
 - **Password dimenticata e cambio password**: dalla schermata di accesso ("Password dimenticata?") arriva un'email con il link;

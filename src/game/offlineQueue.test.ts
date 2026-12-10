@@ -87,3 +87,14 @@ describe('invio della coda', () => {
     expect(isRetryableCode('too_many_reps')).toBe(false)
   })
 })
+
+describe('allenamenti a mano in coda', () => {
+  it('il flag "a mano" si conserva e valori strani vengono scartati', () => {
+    const s = memoryStore()
+    enqueue({ ...w(1), manual: true }, s)
+    enqueue(w(2), s)
+    expect(readQueue(s).map((i) => i.manual)).toEqual([true, undefined])
+    const broken = memoryStore(JSON.stringify([{ ...w(3), manual: 'sì' }]))
+    expect(readQueue(broken)).toEqual([])
+  })
+})

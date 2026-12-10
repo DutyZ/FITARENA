@@ -111,6 +111,8 @@ servono a scartare salvataggi assurdi):
 | max_workout_seconds | 14400 | Durata massima di una sessione a ripetizioni (4 ore) |
 | max_plank_seconds | 3600 | Durata massima di un plank (1 ora) |
 | max_workouts_per_hour | 30 | Massimo di salvataggi per utente in un'ora |
+| manual_points_percent | 50 | Allenamenti a mano (telecamera spenta): percentuale dei punti normali |
+| manual_daily_points_cap | 60 | Allenamenti a mano: massimo di punti al giorno |
 
 ## Recap
 

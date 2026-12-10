@@ -21,7 +21,7 @@ describe('supabase/setup.sql — il file unico da incollare in Supabase', () => 
   it('su un database VUOTO installa tutto e restituisce la riga di controllo', async () => {
     const { db, lastResult } = await createDbFromSetup()
     try {
-      expect(lastResult).toMatchObject({ esercizi: 6, livelli: 10, badge: 17, impostazioni: 6, esito: "tutto pronto: ora puoi usare l'app" })
+      expect(lastResult).toMatchObject({ esercizi: 6, livelli: 10, badge: 17, impostazioni: 8, esito: "tutto pronto: ora puoi usare l'app" })
     } finally {
       await db.close()
     }
