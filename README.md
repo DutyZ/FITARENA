@@ -220,7 +220,7 @@ La stessa pagina si adatta a ogni schermo (`src/styles.desktop.css`, caricato pe
 - **tablet** (da 720 px): contenuto più largo, le card su **due colonne**, barra in basso centrata;
 - **computer** (da 1024 px): **menu a sinistra** con il logo (la "pillola" scivola in verticale), area principale ampia, card su
   due colonne; in Allenamento il **video a sinistra** e conteggi/salvataggio a destra; riquadro della webcam già orizzontale;
-- **schermi molto larghi** (da 1500 px): tre colonne.
+- **schermi molto larghi**: il contenuto resta a larghezza comoda (circa 1180 px), senza stirarsi.
 Sul computer si usa la webcam: la guida dice "telefono" ma vale lo stesso (appoggia il portatile e allontanati finché non ti
 vede dalla testa ai piedi). Come per il telefono, si può installare come app dal menu del browser.
 

@@ -2,7 +2,6 @@
    L'app nasce per il telefono (una colonna, barra in basso). Qui la si adatta agli schermi larghi:
    - da 720 px (tablet): contenuto più largo e card su due colonne, barra in basso centrata;
    - da 1024 px (computer): menu a sinistra con il logo e area principale ampia;
-   - da 1500 px: tre colonne.
    Sotto i 720 px non cambia nulla. Si carica per ultimo, quindi vince sugli altri file. */
 
 /* il menu laterale esiste solo su schermi larghi: sul telefono il suo contenitore sparisce e resta la barra in basso */
@@ -80,7 +79,7 @@
     display: grid;
     grid-template-columns: 252px minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
-    max-width: 1480px;
+    max-width: 1560px;
   }
 
   .app--shell > .sidebar {
@@ -213,20 +212,5 @@
   /* la barra "pronto" dell'allenamento guidato non deve restare sotto i menu: qui non c'è la barra in basso */
   .coach__go {
     bottom: 16px;
-  }
-}
-
-/* ───── Schermi molto larghi ───── */
-@media (min-width: 1500px) {
-  .app--shell {
-    max-width: 1680px;
-  }
-
-  .app--shell .screen {
-    max-width: 1400px;
-  }
-
-  .app--shell .stack {
-    column-count: 3;
   }
 }
