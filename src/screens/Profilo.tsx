@@ -7,6 +7,7 @@ import Tutorial from '../components/Tutorial.tsx'
 import NeedsAccount from '../components/NeedsAccount.tsx'
 import NewPasswordForm from '../components/NewPasswordForm.tsx'
 import { fetchMyProfile, fetchMyStats, fetchRecentWorkouts, GameApiError, updateDisplayName } from '../game/api.ts'
+import LegalLinks from '../components/LegalLinks.tsx'
 import { formatDuration, plural } from '../game/scoring.ts'
 import type { ExerciseStats, MyStats } from '../game/types.ts'
 import { useAsync } from '../game/useAsync.ts'
@@ -112,6 +113,7 @@ function ProfiloContent({ userId, email, onSignOut }: { userId: string; email: s
         <button type="button" className="btn btn--ghost" onClick={() => void onSignOut()}>
           Esci
         </button>
+        <LegalLinks />
       </div>
     </section>
   )

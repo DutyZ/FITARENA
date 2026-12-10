@@ -1412,3 +1412,40 @@ textarea:focus-visible {
   border-radius: 12px;
   font-style: italic;
 }
+
+/* Pagine legali e consenso */
+.legal {
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.legal a,
+.field--check a {
+  color: var(--accent);
+}
+
+.field.field--check {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.field.field--check > span {
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 400;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.field--check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  accent-color: var(--accent);
+}

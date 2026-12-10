@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { GameApiError } from '../game/api.ts'
 import { ImageError, prepareImage } from '../meal/image.ts'
+import { AI_MEALS_ENABLED } from '../edition.ts'
 import { addMeal, analyzeMeal, type MealEstimate, type MealInput } from '../plan/api.ts'
 
 type Step =
@@ -21,6 +22,23 @@ const CONFIDENCE: Record<MealEstimate['confidence'], string> = {
  * oppure correggi a parole ("è risotto al formaggio") e ricalcola.
  */
 export default function MealCapture({ onAdded }: { onAdded: () => void }) {
+  return AI_MEALS_ENABLED ? <MealCaptureAi onAdded={onAdded} /> : <PremiumLock onAdded={onAdded} />
+}
+
+/** Edizione pubblica: la stima con l'IA è una funzione Premium (in arrivo). Intanto si scrive il pasto a mano. */
+function PremiumLock({ onAdded }: { onAdded: () => void }) {
+  return (
+    <section className="card capture" aria-label="Aggiungi un pasto">
+      <h3>Aggiungi un pasto</h3>
+      <p className="notice">
+        <strong>Calorie da foto o da testo: in arrivo con Premium.</strong> Presto potrai fotografare il piatto (o scrivere cosa hai mangiato) e calcolo io le calorie. Intanto scrivi nome e calorie a mano.
+      </p>
+      <ManualMeal onAdded={onAdded} />
+    </section>
+  )
+}
+
+function MealCaptureAi({ onAdded }: { onAdded: () => void }) {
   const [step, setStep] = useState<Step>({ kind: 'idle' })
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)

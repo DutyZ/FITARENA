@@ -51,6 +51,8 @@ export default defineConfig(({ mode }) => ({
       // Modello e wasm di MediaPipe (~30 MB) non vanno nella precache del service worker
       workbox: {
         globIgnores: ['mediapipe/**', 'models/**'],
+        // Le pagine legali sono file veri: il service worker non deve rimpiazzarle con la pagina dell'app
+        navigateFallbackDenylist: [/^\/(privacy|terms|delete-account)\.html$/],
         // Il motore di riconoscimento (wasm + modello, ~30 MB) si scarica la prima volta e poi resta in cache:
         // l'app installata funziona anche offline per allenarsi (per salvare serve la rete).
         runtimeCaching: [

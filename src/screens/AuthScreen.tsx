@@ -3,6 +3,8 @@ import { useAuth } from '../auth/context.ts'
 import { AuthFormError } from '../auth/validation.ts'
 import InviteBanner from '../components/InviteBanner.tsx'
 import Logo from '../components/Logo.tsx'
+import LegalLinks from '../components/LegalLinks.tsx'
+import { IS_PUBLIC } from '../edition.ts'
 
 /** Accesso e registrazione. Mostrata a chi non ha ancora fatto il login. */
 export default function AuthScreen() {
@@ -15,6 +17,8 @@ export default function AuthScreen() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [confirmSent, setConfirmSent] = useState(false)
+  // solo edizione pubblica: consenso esplicito ai dati di salute (peso, calorie, allenamenti)
+  const [consent, setConsent] = useState(false)
 
   const switchMode = (next: 'login' | 'signup' | 'forgot') => {
     setMode(next)
@@ -35,6 +39,7 @@ export default function AuthScreen() {
       } else if (mode === 'login') {
         await signIn(email, password)
       } else {
+        if (IS_PUBLIC && !consent) throw new AuthFormError('Per creare l’account devi accettare Privacy e Termini.')
         const { needsConfirmation } = await signUp({ email, password, username })
         if (needsConfirmation) setConfirmSent(true)
       }
@@ -148,6 +153,15 @@ export default function AuthScreen() {
           />
         </label>
 
+        {IS_PUBLIC && mode === 'signup' && (
+          <label className="field field--check">
+            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+            <span>
+              Ho letto la <a href="/privacy.html" target="_blank" rel="noopener noreferrer">Privacy</a> e i <a href="/terms.html" target="_blank" rel="noopener noreferrer">Termini</a> e acconsento al trattamento dei miei dati di salute (peso, calorie, allenamenti) per far funzionare l’app.
+            </span>
+          </label>
+        )}
+
         {error && (
           <p className="form__error" role="alert">
             {error}
@@ -163,6 +177,7 @@ export default function AuthScreen() {
           </button>
         )}
       </form>
+      <LegalLinks />
     </main>
   )
 }
