@@ -79,6 +79,9 @@ create table if not exists public.meals (
   created_at timestamptz not null default now()
 );
 create index if not exists meals_user_day on public.meals (user_id, day);
+-- Origine del pasto: foto (stima dall'IA), text (stima dalla descrizione scritta), manual (scritto a mano). Aggiunta in un secondo momento.
+alter table public.meals drop constraint if exists meals_source_check;
+alter table public.meals add constraint meals_source_check check (source in ('photo', 'text', 'manual'));
 
 -- Pasti preferiti: si rimettono in un tocco
 create table if not exists public.favorite_meals (
@@ -302,7 +305,7 @@ begin
   if uid is null then raise exception 'not_authenticated'; end if;
   if p_name is null or char_length(trim(p_name)) not between 1 and 120
      or p_kcal is null or p_kcal not between 0 and 5000
-     or p_source is null or p_source not in ('photo', 'manual')
+     or p_source is null or p_source not in ('photo', 'text', 'manual')
      or (p_grams is not null and p_grams not between 1 and 5000)
      or (p_protein is not null and p_protein not between 0 and 500)
      or (p_carbs is not null and p_carbs not between 0 and 1000)

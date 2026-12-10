@@ -115,7 +115,7 @@ export interface Meal {
   protein_g: number | null
   carbs_g: number | null
   fat_g: number | null
-  source: 'photo' | 'manual'
+  source: 'photo' | 'text' | 'manual'
   items: { name: string; grams: number; kcal: number }[]
   created_at: string
 }
@@ -128,7 +128,7 @@ export interface MealsDay {
 
 export const fetchMeals = (day?: string) => rpc<MealsDay>('list_meals', { p_day: day ?? null })
 
-export const addMeal = (m: { name: string; kcal: number; grams?: number | null; protein_g?: number | null; carbs_g?: number | null; fat_g?: number | null; source: 'photo' | 'manual'; items?: Meal['items'] }) =>
+export const addMeal = (m: { name: string; kcal: number; grams?: number | null; protein_g?: number | null; carbs_g?: number | null; fat_g?: number | null; source: 'photo' | 'text' | 'manual'; items?: Meal['items'] }) =>
   rpc<{ id: string; day: string }>('add_meal', {
     p_name: m.name,
     p_kcal: m.kcal,
@@ -183,13 +183,24 @@ async function functionErrorCode(error: unknown): Promise<string> {
   return 'network'
 }
 
+/** Cosa si vuole far stimare: la foto di un piatto, una descrizione scritta ("un panino con salame e mozzarella"), o tutte e due. */
+export interface MealInput {
+  image?: PreparedImage
+  description?: string
+}
+
 /**
- * Manda la foto alla funzione di Supabase che la fa guardare a Gemini (Google).
+ * Manda la foto e/o la descrizione alla funzione di Supabase che la fa stimare a Gemini (Google).
  * Con `correction` rifà la stima tenendo conto di quello che ha detto l'utente ("è risotto al formaggio").
  */
-export async function analyzeMeal(image: PreparedImage, correction?: string, previous?: MealEstimate): Promise<MealEstimate> {
+export async function analyzeMeal(input: MealInput, correction?: string, previous?: MealEstimate): Promise<MealEstimate> {
   const { data, error } = await requireClient().functions.invoke<{ meal: MealEstimate }>('analyze-meal', {
-    body: { image: image.base64, mediaType: image.mediaType, correction, previous },
+    body: {
+      ...(input.image ? { image: input.image.base64, mediaType: input.image.mediaType } : {}),
+      ...(input.description ? { description: input.description } : {}),
+      correction,
+      previous,
+    },
   })
   if (error) throw new GameApiError(await functionErrorCode(error), error)
   if (!data?.meal) throw new GameApiError('ai_failed')

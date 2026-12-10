@@ -9,6 +9,17 @@ Per guardare le foto serve un'intelligenza artificiale che vede le immagini: usi
 Supabase. Senza questi passi tutto il resto del Piano funziona; solo il pulsante "Scatta una foto" risponde
 *"L'analisi delle foto non è ancora attivata"*, e puoi sempre scrivere i pasti a mano.
 
+## Anche a parole: "scrivi cosa hai mangiato"
+
+Non hai voglia di fare la foto? In **Piano → Pasti → Scrivi cosa hai mangiato** descrivi il pasto come lo diresti a un amico
+(*"un panino con salame, mozzarella e insalata"*). L'IA stima ingredienti, grammi e calorie; se non scrivi le quantità assume
+porzioni normali e lo dice (con una fiducia più bassa). Poi si procede come con la foto: **"È questo che hai mangiato?"** →
+salva, oppure correggi (*"il salame era piccante e le mozzarelle erano due"*) e ricalcola. Usa la stessa funzione, la stessa
+chiave e gli stessi limiti (20 richieste all'ora, 60 al giorno). Il testo che scrivi viene inviato a Google come la foto.
+Per provarlo dal computer: `npm run try:meal -- "un panino con salame, mozzarella e insalata"`.
+
+**Dopo aver cambiato questa funzione va ripubblicata**: `npx supabase functions deploy analyze-meal --use-api`.
+
 ## Come funziona (e la privacy)
 
 ```

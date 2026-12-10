@@ -196,6 +196,11 @@ Sono stime orientative, non consigli medici.
 - **Tutorial**: si vede una volta per account (anche per chi si era già registrato) e non si può saltare; si rivede dal Profilo.
   Il contenuto è in `src/tutorial/steps.ts`: se lo cambi molto alza `TUTORIAL_VERSION` e tutti lo rivedranno.
 
+## Calorie anche scrivendo cosa hai mangiato
+
+Oltre alla foto, in Pasti c'è **"Scrivi cosa hai mangiato"**: descrivi il pasto a parole e l'IA stima le calorie (porzioni normali
+se non dici le quantità), con lo stesso giro di conferma e correzione. Vedi [docs/FOTO-PASTI.md](docs/FOTO-PASTI.md).
+
 ## Allenarsi senza telecamera
 
 In Allenamento, **"Senza telecamera"** (si ricorda per la volta dopo): un grande pulsante da toccare a ogni ripetizione (con

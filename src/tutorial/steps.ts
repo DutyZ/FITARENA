@@ -62,7 +62,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     art: { kind: 'emoji', value: '🗓️' },
     body: [
       'In “Piano” inserisci età, altezza, peso e il peso che vuoi raggiungere: l’app prepara la scheda di allenamento (si rinnova da sola ogni 2 settimane) e le calorie giuste per te.',
-      'In “Dieta” trovi un menu per ogni giorno, con i pasti che scegli tu (anche uno solo abbondante). Con una foto del piatto l’app stima le calorie.',
+      'In “Dieta” trovi un menu per ogni giorno, con i pasti che scegli tu (anche uno solo abbondante). Con una foto del piatto, o scrivendo cosa hai mangiato, l’app stima le calorie.',
       'Sono stime orientative, non consigli medici.',
     ],
   },

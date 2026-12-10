@@ -107,7 +107,7 @@ export default function MealsView({ targetKcal }: { targetKcal: number | null })
                           <small>
                             {timeFmt.format(new Date(m.created_at))}
                             {m.grams ? ` · ${m.grams} g` : ''}
-                            {m.source === 'photo' ? ' · da foto' : ''}
+                            {m.source === 'photo' ? ' · da foto' : m.source === 'text' ? ' · stima da testo' : ''}
                           </small>
                         </div>
                         <div className="meals__right">

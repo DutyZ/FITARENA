@@ -25,8 +25,9 @@ export function buildGeminiRequest(req: AnalyzeRequest, model: string = DEFAULT_
   return {
     model,
     input: [
-      { type: 'text', text: `${SYSTEM_PROMPT}\n\n---\n\n${buildUserText(req.correction, req.previous)}` },
-      { type: 'image', data: req.image, mime_type: req.mediaType },
+      { type: 'text', text: `${SYSTEM_PROMPT}\n\n---\n\n${buildUserText(req.correction, req.previous, req.description, req.image !== undefined)}` },
+      // senza foto (solo descrizione scritta) c'è solo il testo
+      ...(req.image !== undefined && req.mediaType !== undefined ? [{ type: 'image' as const, data: req.image, mime_type: req.mediaType }] : []),
     ],
     response_format: { type: 'text', mime_type: 'application/json', schema: MEAL_JSON_SCHEMA },
     generation_config: { thinking_level: THINKING_LEVEL },

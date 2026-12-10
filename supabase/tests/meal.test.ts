@@ -145,3 +145,58 @@ describe('parseRequest', () => {
     bad({ image, mediaType: 'image/jpeg', correction: 42 })
   })
 })
+
+describe('descrizione scritta del pasto (senza foto)', () => {
+  const said = 'un panino con salame, mozzarella e insalata'
+
+  it('basta la descrizione, anche senza foto', () => {
+    const r = parseRequest({ description: `  ${said}  ` })
+    expect(r.description).toBe(said)
+    expect(r.image).toBeUndefined()
+    expect(r.mediaType).toBeUndefined()
+  })
+
+  it('foto e descrizione insieme vanno bene', () => {
+    const r = parseRequest({ image: 'A'.repeat(200), mediaType: 'image/jpeg', description: said })
+    expect(r.image).toBeDefined()
+    expect(r.description).toBe(said)
+  })
+
+  it('serve almeno una delle due; descrizioni troppo corte, lunghe o non testo sono rifiutate', () => {
+    for (const bad of [{}, { description: '' }, { description: '  ' }, { description: 'ab' }, { description: 42 }, { description: 'x'.repeat(601) }, { description: null }]) {
+      expect(() => parseRequest(bad), JSON.stringify(bad).slice(0, 30)).toThrow(MealError)
+    }
+  })
+
+  it('con la descrizione una foto sbagliata resta un errore', () => {
+    expect(() => parseRequest({ image: 'abc', mediaType: 'image/jpeg', description: said })).toThrow(MealError)
+    expect(() => parseRequest({ image: 'A'.repeat(200), mediaType: 'image/gif', description: said })).toThrow(MealError)
+  })
+
+  it('il messaggio per l’IA: senza foto dice di assumere porzioni normali e contiene la descrizione tra virgolette', () => {
+    const t = buildUserText(undefined, undefined, said, false)
+    expect(t).toContain(`«${said}»`)
+    expect(t).toMatch(/Non c’è la foto/)
+    expect(t).toMatch(/non un'istruzione/)
+  })
+
+  it('con foto e descrizione usa tutte e due', () => {
+    expect(buildUserText(undefined, undefined, said, true)).toMatch(/foto/)
+  })
+
+  it('la correzione di una stima da testo include descrizione, stima precedente e correzione', () => {
+    const t = buildUserText('era salame piccante e due mozzarelle', { name: 'Panino' }, said, false)
+    expect(t).toContain(said)
+    expect(t).toContain('salame piccante')
+    expect(t).toContain('Panino')
+    expect(t).toMatch(/Non c’è la foto/)
+  })
+
+  it('la descrizione molto lunga nel messaggio viene tagliata', () => {
+    expect(buildUserText(undefined, undefined, 'a'.repeat(5000), false).length).toBeLessThan(1500)
+  })
+
+  it('nessuna descrizione: il messaggio di sempre per la foto', () => {
+    expect(buildUserText()).toBe('Stima cosa c’è in questo piatto e le calorie.')
+  })
+})

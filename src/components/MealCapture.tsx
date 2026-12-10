@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { GameApiError } from '../game/api.ts'
-import { ImageError, prepareImage, type PreparedImage } from '../meal/image.ts'
-import { addMeal, analyzeMeal, type MealEstimate } from '../plan/api.ts'
+import { ImageError, prepareImage } from '../meal/image.ts'
+import { addMeal, analyzeMeal, type MealEstimate, type MealInput } from '../plan/api.ts'
 
 type Step =
   | { kind: 'idle' }
-  | { kind: 'analyzing'; image: PreparedImage; correction?: string; previous?: MealEstimate }
-  | { kind: 'review'; image: PreparedImage; meal: MealEstimate }
-  | { kind: 'correcting'; image: PreparedImage; meal: MealEstimate }
+  | { kind: 'describing' }
+  | { kind: 'analyzing'; input: MealInput; correction?: string; previous?: MealEstimate }
+  | { kind: 'review'; input: MealInput; meal: MealEstimate }
+  | { kind: 'correcting'; input: MealInput; meal: MealEstimate }
 
 const CONFIDENCE: Record<MealEstimate['confidence'], string> = {
   high: 'Stima abbastanza sicura',
@@ -42,19 +43,19 @@ export default function MealCapture({ onAdded }: { onAdded: () => void }) {
     setError(null)
   }
 
-  async function analyze(image: PreparedImage, correction?: string, previous?: MealEstimate) {
+  async function analyze(input: MealInput, correction?: string, previous?: MealEstimate) {
     const run = ++runRef.current
     setError(null)
-    setStep({ kind: 'analyzing', image, correction, previous })
+    setStep({ kind: 'analyzing', input, correction, previous })
     try {
-      const meal = await analyzeMeal(image, correction, previous)
+      const meal = await analyzeMeal(input, correction, previous)
       if (run !== runRef.current) return
-      setStep({ kind: 'review', image, meal })
+      setStep({ kind: 'review', input, meal })
     } catch (err) {
       if (run !== runRef.current) return
       setError(err instanceof GameApiError ? err.message : 'Qualcosa è andato storto. Riprova.')
       // con una stima già fatta si può tornare a quella; altrimenti si riparte
-      setStep(previous ? { kind: 'review', image, meal: previous } : { kind: 'idle' })
+      setStep(previous ? { kind: 'review', input, meal: previous } : input.description ? { kind: 'describing' } : { kind: 'idle' })
       if (!previous) forget()
     }
   }
@@ -66,18 +67,18 @@ export default function MealCapture({ onAdded }: { onAdded: () => void }) {
       const image = await prepareImage(file)
       forget()
       previewRef.current = image.previewUrl
-      void analyze(image)
+      void analyze({ image })
     } catch (err) {
       setError(err instanceof ImageError ? err.message : 'Non riesco a leggere la foto.')
     }
   }
 
-  async function save(meal: MealEstimate) {
+  async function save(meal: MealEstimate, input: MealInput) {
     if (busy) return
     setBusy(true)
     setError(null)
     try {
-      await addMeal({ name: meal.name, kcal: meal.kcal, grams: meal.grams, protein_g: meal.protein_g, carbs_g: meal.carbs_g, fat_g: meal.fat_g, source: 'photo', items: meal.items })
+      await addMeal({ name: meal.name, kcal: meal.kcal, grams: meal.grams, protein_g: meal.protein_g, carbs_g: meal.carbs_g, fat_g: meal.fat_g, source: input.image ? 'photo' : 'text', items: meal.items })
       reset()
       onAdded()
     } catch (err) {
@@ -109,7 +110,7 @@ export default function MealCapture({ onAdded }: { onAdded: () => void }) {
 
       {step.kind === 'idle' && (
         <>
-          <p className="muted">Fotografa il piatto: ti dico cosa vedo e quante calorie ha. Poi confermi o correggi.</p>
+          <p className="muted">Fotografa il piatto, oppure scrivi cosa hai mangiato: ti dico quante calorie ha. Poi confermi o correggi.</p>
           <div className="btn-row btn-row--even">
             <button type="button" className="btn" onClick={() => cameraRef.current?.click()}>
               Scatta una foto
@@ -118,16 +119,22 @@ export default function MealCapture({ onAdded }: { onAdded: () => void }) {
               Dalla galleria
             </button>
           </div>
-          <p className="capture__privacy">La foto viene inviata a Google (Gemini) per l’analisi e non viene salvata da noi. Sul piano gratuito Google può usarla per migliorare i suoi servizi: evita foto con persone o dati personali.</p>
+          <button type="button" className="btn btn--ghost" onClick={() => setStep({ kind: 'describing' })}>
+            Scrivi cosa hai mangiato
+          </button>
+          <p className="capture__privacy">La foto (o il testo che scrivi) viene inviata a Google (Gemini) per la stima e non viene salvata da noi. Sul piano gratuito Google può usarla per migliorare i suoi servizi: evita foto con persone o dati personali.</p>
         </>
       )}
 
-      {step.kind !== 'idle' && <img className="capture__photo" src={step.image.previewUrl} alt="Il tuo piatto" />}
+      {step.kind === 'describing' && <DescribeForm onSubmit={(description) => void analyze({ description })} onBack={reset} />}
+
+      {'input' in step && step.input.image && <img className="capture__photo" src={step.input.image.previewUrl} alt="Il tuo piatto" />}
+      {'input' in step && !step.input.image && step.input.description && <p className="capture__said">“{step.input.description}”</p>}
 
       {step.kind === 'analyzing' && (
         <p className="cam__loading" role="status">
           <span className="spinner" aria-hidden="true" />
-          {step.correction ? 'Ricalcolo con la tua correzione…' : 'Guardo il piatto…'}
+          {step.correction ? 'Ricalcolo con la tua correzione…' : step.input.image ? 'Guardo il piatto…' : 'Calcolo le calorie…'}
         </p>
       )}
 
@@ -159,10 +166,10 @@ export default function MealCapture({ onAdded }: { onAdded: () => void }) {
             {step.meal.note ? ` — ${step.meal.note}` : ''}
           </p>
           <div className="btn-row btn-row--even">
-            <button type="button" className="btn" disabled={busy} onClick={() => void save(step.meal)}>
+            <button type="button" className="btn" disabled={busy} onClick={() => void save(step.meal, step.input)}>
               {busy ? 'Salvo…' : 'Sì, salva'}
             </button>
-            <button type="button" className="btn btn--ghost" disabled={busy} onClick={() => setStep({ kind: 'correcting', image: step.image, meal: step.meal })}>
+            <button type="button" className="btn btn--ghost" disabled={busy} onClick={() => setStep({ kind: 'correcting', input: step.input, meal: step.meal })}>
               No, correggi
             </button>
           </div>
@@ -175,8 +182,8 @@ export default function MealCapture({ onAdded }: { onAdded: () => void }) {
       {step.kind === 'correcting' && (
         <CorrectionForm
           meal={step.meal}
-          onSubmit={(text) => void analyze(step.image, text, step.meal)}
-          onBack={() => setStep({ kind: 'review', image: step.image, meal: step.meal })}
+          onSubmit={(text) => void analyze(step.input, text, step.meal)}
+          onBack={() => setStep({ kind: 'review', input: step.input, meal: step.meal })}
         />
       )}
 
@@ -188,6 +195,40 @@ export default function MealCapture({ onAdded }: { onAdded: () => void }) {
 
       <ManualMeal onAdded={onAdded} />
     </section>
+  )
+}
+
+/** "Scrivi cosa hai mangiato": una descrizione libera, anche senza quantità. */
+function DescribeForm({ onSubmit, onBack }: { onSubmit: (description: string) => void; onBack: () => void }) {
+  const [text, setText] = useState('')
+  const ready = text.trim().length >= 3
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (ready) onSubmit(text.trim())
+  }
+  return (
+    <form className="form" onSubmit={submit}>
+      <label className="field">
+        <span>Cosa hai mangiato?</span>
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          maxLength={600}
+          rows={4}
+          placeholder="es. un panino con salame, mozzarella e insalata"
+          autoFocus
+        />
+        <small>Scrivilo come lo diresti a un amico. Se sai le quantità aggiungile (“150 g di pasta al pomodoro”): sono più precise; altrimenti stimo una porzione normale.</small>
+      </label>
+      <div className="btn-row btn-row--even">
+        <button type="submit" className="btn" disabled={!ready}>
+          Calcola le calorie
+        </button>
+        <button type="button" className="btn btn--ghost" onClick={onBack}>
+          Indietro
+        </button>
+      </div>
+    </form>
   )
 }
 

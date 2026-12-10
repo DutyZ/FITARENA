@@ -319,3 +319,13 @@ describe('tutorial (una volta sola per account)', () => {
     await expect(asUser(db, a, 'select * from public.onboarding')).rejects.toThrow(/permission denied/i)
   })
 })
+
+describe('pasti stimati da una descrizione scritta', () => {
+  it('l’origine "text" è accettata e si rilegge; origini sconosciute no', async () => {
+    const u = await mkUser(db, 'txt_fit')
+    await rpc(db, u, 'add_meal', 'Panino con salame e mozzarella', 620, 220, 24, 55, 32, 'text', JSON.stringify([{ name: 'pane', grams: 100, kcal: 265 }]))
+    const day = await rpc<any>(db, u, 'list_meals')
+    expect(day.meals[0]).toMatchObject({ name: 'Panino con salame e mozzarella', source: 'text', kcal: 620 })
+    await expect(rpc(db, u, 'add_meal', 'X', 100, null, null, null, null, 'altro', '[]')).rejects.toThrow(/invalid_values/)
+  })
+})

@@ -111,3 +111,29 @@ describe('mapGeminiError', () => {
     expect(mapGeminiError(502, 'testo')).toBe('ai_failed')
   })
 })
+
+describe('richiesta solo testo (senza foto)', () => {
+  const textOnly = parseRequest({ description: 'un panino con salame, mozzarella e insalata' })
+
+  it('un solo elemento: il testo, con la descrizione dentro', () => {
+    const body = buildGeminiRequest(textOnly)
+    expect(body.input).toHaveLength(1)
+    expect(body.input[0]).toMatchObject({ type: 'text' })
+    expect((body.input[0] as { text: string }).text).toContain('panino con salame')
+    expect((body.input[0] as { text: string }).text).toContain(SYSTEM_PROMPT)
+  })
+
+  it('stesso schema di risposta e ragionamento ridotto', () => {
+    const body = buildGeminiRequest(textOnly)
+    expect(body.response_format.schema).toEqual(MEAL_JSON_SCHEMA)
+    expect(body.generation_config).toEqual({ thinking_level: THINKING_LEVEL })
+    expect(Object.keys(body).sort()).toEqual(['generation_config', 'input', 'model', 'response_format'])
+  })
+
+  it('con foto e descrizione: testo + immagine', () => {
+    const both = parseRequest({ image: 'A'.repeat(200), mediaType: 'image/jpeg', description: 'pasta al sugo' })
+    const body = buildGeminiRequest(both)
+    expect(body.input.map((i) => i.type)).toEqual(['text', 'image'])
+    expect((body.input[0] as { text: string }).text).toContain('pasta al sugo')
+  })
+})

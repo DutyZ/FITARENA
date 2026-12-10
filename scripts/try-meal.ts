@@ -1,29 +1,33 @@
-// Prova l'analisi di un piatto con la TUA chiave di Gemini, dal tuo computer, senza Supabase né app.
+// Prova l'analisi di un piatto (da foto o da descrizione scritta) con la TUA chiave di Gemini, dal tuo computer, senza Supabase né app.
 //   $env:GEMINI_API_KEY = "la-tua-chiave"
 //   node scripts/try-meal.ts percorso\della\foto.jpg ["correzione, es. è risotto al formaggio"]
 // Usa gli stessi file della funzione pubblicata (supabase/functions/_shared): se qui funziona, funziona anche là.
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { extname } from 'node:path'
 import { buildGeminiRequest, DEFAULT_MODEL, extractGeminiText, GEMINI_URL, mapGeminiError, parseModelJson } from '../supabase/functions/_shared/gemini.ts'
 import { parseMeal, parseRequest } from '../supabase/functions/_shared/meal.ts'
 
-const [file, correction] = process.argv.slice(2)
+const [first, correction] = process.argv.slice(2)
 const key = process.env.GEMINI_API_KEY
-if (!file || !key) {
+if (!first || !key) {
   console.error('Uso: $env:GEMINI_API_KEY = "…" ; node scripts/try-meal.ts foto.jpg ["correzione"]')
+  console.error('  oppure: node scripts/try-meal.ts "un panino con salame, mozzarella e insalata" ["correzione"]')
   process.exit(1)
 }
 
 const types: Record<string, string> = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' }
-const mediaType = types[extname(file).toLowerCase()]
-if (!mediaType) {
-  console.error('Usa una foto .jpg, .png o .webp')
-  process.exit(1)
-}
-
 const model = process.env.GEMINI_MODEL ?? DEFAULT_MODEL
-const request = parseRequest({ image: readFileSync(file).toString('base64'), mediaType, correction })
-console.log(`Modello: ${model} · foto: ${Math.round(readFileSync(file).length / 1024)} KB (l'app la riduce prima di inviarla)`)
+const isPhoto = extname(first) !== '' && types[extname(first).toLowerCase()] !== undefined && existsSync(first)
+
+let request
+if (isPhoto) {
+  request = parseRequest({ image: readFileSync(first).toString('base64'), mediaType: types[extname(first).toLowerCase()], correction })
+  console.log(`Modello: ${model} · foto: ${Math.round(readFileSync(first).length / 1024)} KB (l'app la riduce prima di inviarla)`)
+} else {
+  // non è una foto: lo tratto come descrizione scritta del pasto
+  request = parseRequest({ description: first, correction })
+  console.log(`Modello: ${model} · descrizione: «${first}»`)
+}
 
 const started = Date.now()
 const response = await fetch(GEMINI_URL, {

@@ -1384,3 +1384,31 @@ select:focus-visible {
     transform: scale(1);
   }
 }
+
+/* Descrizione scritta del pasto */
+textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 12px 14px;
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+  resize: vertical;
+}
+
+textarea:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.capture__said {
+  margin: 0;
+  padding: 10px 12px;
+  background: var(--surface2);
+  border-radius: 12px;
+  font-style: italic;
+}
