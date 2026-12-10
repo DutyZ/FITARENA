@@ -30,7 +30,14 @@ describe('pagine legali (richieste dagli store)', () => {
     expect(page('terms.html')).toContain('non è un dispositivo medico')
   })
 
-  it('i segnaposto da completare sono evidenziati (così non si pubblicano per sbaglio senza vederli)', () => {
-    for (const f of ['privacy.html', 'terms.html', 'delete-account.html']) expect(page(f), f).toContain('DA COMPLETARE')
+  it('l’email di contatto è quella vera dell’app in tutte le pagine (nessun indirizzo di prova rimasto)', () => {
+    for (const f of ['privacy.html', 'terms.html', 'delete-account.html']) {
+      expect(page(f), f).toContain('mailto:validrepit@gmail.com')
+      expect(page(f), f).not.toContain('example.com')
+    }
+  })
+
+  it('restano evidenziati i segnaposto ancora da completare (titolare e data), così non si pubblicano senza vederli', () => {
+    for (const f of ['privacy.html', 'terms.html']) expect(page(f), f).toContain('DA COMPLETARE')
   })
 })
