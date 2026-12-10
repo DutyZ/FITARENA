@@ -17,6 +17,12 @@ export interface IcsOptions {
   alarmMin?: number
   /** Da quando contare (di default adesso). */
   now?: Date
+  /** Titolo dell'evento (di default quello degli allenamenti). */
+  summary?: string
+  /** Testo dell'evento. */
+  description?: string
+  /** Nome per distinguere più promemoria nello stesso calendario (es. "pesata"). */
+  uidKey?: string
 }
 
 const pad = (n: number, len = 2) => String(n).padStart(len, '0')
@@ -68,16 +74,16 @@ export function buildIcs(opts: IcsOptions): string {
     const end = new Date(start.getTime() + duration * 60_000)
     lines.push(
       'BEGIN:VEVENT',
-      `UID:fitarena-${BYDAY[day].toLowerCase()}-${pad(t.hour)}${pad(t.minute)}@fitarena`,
+      `UID:fitarena-${opts.uidKey ? opts.uidKey + '-' : ''}${BYDAY[day].toLowerCase()}-${pad(t.hour)}${pad(t.minute)}@fitarena`,
       `DTSTAMP:${utc(now)}`,
       `DTSTART:${local(start)}`,
       `DTEND:${local(end)}`,
       `RRULE:FREQ=WEEKLY;BYDAY=${BYDAY[day]}`,
-      `SUMMARY:${escapeIcsText('Allenamento FitArena 💪')}`,
-      `DESCRIPTION:${escapeIcsText('Apri FitArena → Piano per vedere la scheda di oggi.')}`,
+      `SUMMARY:${escapeIcsText(opts.summary ?? 'Allenamento FitArena 💪')}`,
+      `DESCRIPTION:${escapeIcsText(opts.description ?? 'Apri FitArena → Piano per vedere la scheda di oggi.')}`,
       'BEGIN:VALARM',
       'ACTION:DISPLAY',
-      `DESCRIPTION:${escapeIcsText('Tra poco si allena!')}`,
+      `DESCRIPTION:${escapeIcsText(opts.summary ?? 'Tra poco si allena!')}`,
       `TRIGGER:-PT${alarm}M`,
       'END:VALARM',
       'END:VEVENT',

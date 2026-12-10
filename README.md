@@ -128,6 +128,7 @@ supabase/
   setup.sql             UNICO file da incollare in Supabase (schema + fitness + regole), generato
   schema.sql            tabelle, sicurezza (RLS) e funzioni del gioco
   fitness.sql           dati privati: corpo, peso, pasti, preferiti, esporta/cancella i miei dati (solo tramite funzioni)
+  wellness.sql          pesata quotidiana, punti costanza e classifica tra amici
   challenges.sql        sfide tra amici
   functions/            analyze-meal (foto → calorie con Gemini), parte testabile in _shared/
   game_rules.sql        regole di gioco generate da GAME.md
@@ -158,6 +159,26 @@ quanti sgarri a settimana). L'app calcola:
 Sono dati di salute, quindi **privati** (nessun amico li vede) e le foto **non vengono salvate**. I calcoli sono in
 `src/plan/` (funzioni pure, con test); tutte le costanti (calorie per kg, minimi, ritmi) sono in `src/plan/body.ts`.
 Sono stime orientative, non consigli medici.
+
+## Dieta, pesata quotidiana e classifica "Costanza"
+
+- **Dieta** (Piano → Dieta): un menu per ogni giorno della settimana (colazione 25%, pranzo 35%, spuntino 10%, cena 30%) che
+  arriva alle calorie del tuo piano. Le porzioni si adattano da sole; puoi **cambiare** un pasto o **sceglierlo tu** tra tutte
+  le ricette, e segnare **"Mangiato"** (finisce nel diario). C'è l'opzione vegetariano. Alimenti e ricette sono in
+  `src/plan/foods.ts` (basta una riga per aggiungerne uno), il generatore in `src/plan/diet.ts`.
+- **Pesata quotidiana** (Piano → Calorie): scegli l'ora (di solito la mattina), registra il peso e, con "Promemoria ogni giorno nel
+  calendario", ricevi l'avviso. Dalle pesate e da quello che mangi l'app stima **quante calorie consumi davvero** e se stai andando
+  bene (`src/plan/expenditure.ts`).
+- **Punti costanza** (assegnati dal database, una volta al giorno): pesata del giorno **+3**, 7 giorni di pesate di fila **+10**,
+  giorno con le calorie giuste (almeno 3 pasti, entro ±10% dell'obiettivo) **+6** (entro ±20% **+3**), settimana con il peso nella
+  direzione giusta a ritmo sano **+10**. Le calorie del piano sono controllate dal database (devono essere plausibili rispetto al
+  fabbisogno). Valori modificabili in `game_settings` (`wellness_*`).
+- **Classifica Costanza** (Classifica → Costanza): podio, distacchi ("ti mancano 8 punti per superare Marco"), serie 🔥 e pesate di
+  ogni amico. Gli amici vedono solo punti e conteggi, **mai** il tuo peso né le tue calorie. Tabelle e funzioni in
+  `supabase/wellness.sql`.
+- **Nuovo aspetto**: sfondo aurora, card di vetro, barra in basso con indicatore che scivola, numeri che salgono, anelli di
+  avanzamento, comparsa a cascata. Si regola in `src/styles.fx.css` (e i colori in `src/theme.ts`); con "riduci movimento"
+  attivo sul telefono le animazioni si fermano.
 
 ## Altre funzioni
 

@@ -199,7 +199,7 @@ export function buildSetupSql(schemaSql: string, extraSqls: readonly string[], r
     '--',
     '-- Come usarlo: Supabase → SQL Editor → New query → incolla TUTTO → Run.',
     '-- Alla fine deve comparire una riga con: esercizi = 6, livelli = 10, badge = 17 (o più, se ne hai aggiunti).',
-    '-- Si può rieseguire senza danni. File GENERATO (schema.sql + fitness.sql + challenges.sql + regole di GAME.md): non modificarlo a mano,',
+    '-- Si può rieseguire senza danni. File GENERATO (schema.sql + fitness.sql + wellness.sql + challenges.sql + regole di GAME.md): non modificarlo a mano,',
     '-- rigeneralo con `npm run game:sql`.',
     '-- ════════════════════════════════════════════════════════════════════════════',
     '',

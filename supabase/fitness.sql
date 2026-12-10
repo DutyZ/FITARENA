@@ -38,6 +38,12 @@ alter table public.body_profiles drop constraint if exists body_profiles_exercis
 alter table public.body_profiles
   add constraint body_profiles_exercises_per_session_check check (exercises_per_session between 3 and 6);
 
+-- Calorie al giorno del piano (calcolate dall'app, ma controllate qui: vedi save_body_profile)
+alter table public.body_profiles add column if not exists daily_kcal_target int;
+alter table public.body_profiles drop constraint if exists body_profiles_daily_kcal_target_check;
+alter table public.body_profiles
+  add constraint body_profiles_daily_kcal_target_check check (daily_kcal_target is null or daily_kcal_target between 800 and 6000);
+
 create table if not exists public.weight_log (
   user_id   uuid not null references public.profiles (id) on delete cascade,
   day       date not null,
@@ -94,13 +100,23 @@ revoke all on public.body_profiles, public.weight_log, public.meals, public.ai_r
 
 -- ───────────────────────── 2. Corpo e obiettivo ─────────────────────────
 
--- Versione precedente (senza "esercizi per allenamento"): la tolgo, altrimenti resterebbe come doppione
+-- Fabbisogno per mantenere il peso (Mifflin-St Jeor × stile di vita), kcal al giorno.
+-- Serve a controllare che le calorie del piano siano plausibili (stessa formula dell'app).
+create or replace function public.maintenance_kcal(p_sex text, p_age int, p_height numeric, p_weight numeric, p_activity text)
+returns numeric
+language sql immutable as $$
+  select (10 * p_weight + 6.25 * p_height - 5 * p_age + case when p_sex = 'male' then 5 else -161 end)
+         * case p_activity when 'sedentary' then 1.2 when 'light' then 1.375 when 'moderate' then 1.55 else 1.725 end
+$$;
+
+-- Versioni precedenti: le tolgo, altrimenti resterebbero come doppioni
 drop function if exists public.save_body_profile(text, int, numeric, numeric, numeric, text, text, int, text, int, int);
+drop function if exists public.save_body_profile(text, int, numeric, numeric, numeric, text, text, int, text, int, int, int);
 
 create or replace function public.save_body_profile(
   p_sex text, p_age int, p_height_cm numeric, p_weight_kg numeric, p_target_kg numeric,
   p_activity text, p_level text, p_workout_days int, p_pace text,
-  p_cheat_meals int, p_cheat_extra_kcal int, p_exercises_per_session int default 4
+  p_cheat_meals int, p_cheat_extra_kcal int, p_exercises_per_session int default 4, p_daily_kcal int default null
 ) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
@@ -128,6 +144,14 @@ begin
     raise exception 'invalid_profile';
   end if;
 
+  -- Le calorie del piano devono essere plausibili rispetto al fabbisogno (altrimenti le "calorie giuste" sarebbero un trucco)
+  if p_daily_kcal is not null and (
+       p_daily_kcal not between 800 and 6000
+       or p_daily_kcal < 0.6 * public.maintenance_kcal(p_sex, p_age, p_height_cm, p_weight_kg, p_activity)
+       or p_daily_kcal > 1.4 * public.maintenance_kcal(p_sex, p_age, p_height_cm, p_weight_kg, p_activity)) then
+    raise exception 'invalid_profile';
+  end if;
+
   -- Obiettivo troppo basso: indice di massa corporea sotto 18,5
   if p_target_kg < p_weight_kg and p_target_kg / power(p_height_cm / 100.0, 2) < 18.5 then
     raise exception 'target_too_low';
@@ -135,10 +159,10 @@ begin
 
   insert into public.body_profiles as b (
     user_id, sex, birth_year, height_cm, weight_kg, target_weight_kg, activity, level,
-    workout_days, pace, cheat_meals_per_week, cheat_extra_kcal, exercises_per_session, plan_started_at
+    workout_days, pace, cheat_meals_per_week, cheat_extra_kcal, exercises_per_session, daily_kcal_target, plan_started_at
   ) values (
     uid, p_sex, this_year - p_age, p_height_cm, p_weight_kg, p_target_kg, p_activity, p_level,
-    p_workout_days, p_pace, p_cheat_meals, p_cheat_extra_kcal, p_exercises_per_session, today
+    p_workout_days, p_pace, p_cheat_meals, p_cheat_extra_kcal, p_exercises_per_session, p_daily_kcal, today
   )
   on conflict (user_id) do update set
     sex = excluded.sex, birth_year = excluded.birth_year, height_cm = excluded.height_cm,
@@ -146,7 +170,7 @@ begin
     activity = excluded.activity, level = excluded.level, workout_days = excluded.workout_days,
     pace = excluded.pace, cheat_meals_per_week = excluded.cheat_meals_per_week,
     cheat_extra_kcal = excluded.cheat_extra_kcal, exercises_per_session = excluded.exercises_per_session,
-    updated_at = now();
+    daily_kcal_target = excluded.daily_kcal_target, updated_at = now();
 
   -- Il peso di oggi entra nello storico
   insert into public.weight_log (user_id, day, weight_kg) values (uid, today, p_weight_kg)
@@ -179,23 +203,28 @@ begin
     'cheat_meals_per_week', b.cheat_meals_per_week,
     'cheat_extra_kcal', b.cheat_extra_kcal,
     'exercises_per_session', b.exercises_per_session,
+    'daily_kcal_target', b.daily_kcal_target,
     'plan_started_at', b.plan_started_at
   );
 end
 $$;
 
--- Registra il peso di oggi (aggiorna anche il peso "attuale" del profilo, se già compilato)
-create or replace function public.log_weight(p_weight_kg numeric) returns void
+-- Aggiorna le calorie del piano (l'app le ricalcola quando cambia il peso). Stessi controlli di save_body_profile.
+create or replace function public.set_daily_kcal_target(p_daily_kcal int) returns void
 language plpgsql security definer set search_path = public as $$
-declare uid uuid := auth.uid();
+declare
+  uid uuid := auth.uid();
+  b public.body_profiles%rowtype;
+  m numeric;
 begin
   if uid is null then raise exception 'not_authenticated'; end if;
-  if p_weight_kg is null or p_weight_kg not between 35 and 250 then raise exception 'invalid_values'; end if;
-
-  insert into public.weight_log (user_id, day, weight_kg) values (uid, public.today_local(), p_weight_kg)
-  on conflict (user_id, day) do update set weight_kg = excluded.weight_kg;
-
-  update public.body_profiles set weight_kg = p_weight_kg, updated_at = now() where user_id = uid;
+  select * into b from public.body_profiles where user_id = uid;
+  if not found then raise exception 'invalid_profile'; end if;
+  m := public.maintenance_kcal(b.sex, extract(year from public.today_local())::int - b.birth_year, b.height_cm, b.weight_kg, b.activity);
+  if p_daily_kcal is null or p_daily_kcal not between 800 and 6000 or p_daily_kcal < 0.6 * m or p_daily_kcal > 1.4 * m then
+    raise exception 'invalid_profile';
+  end if;
+  update public.body_profiles set daily_kcal_target = p_daily_kcal where user_id = uid;
 end
 $$;
 
@@ -438,8 +467,8 @@ $$;
 -- Le funzioni nuove nascono chiuse; riapro solo quelle che l'app deve chiamare.
 
 revoke execute on function
-  public.save_body_profile(text, int, numeric, numeric, numeric, text, text, int, text, int, int, int),
-  public.get_body_profile(), public.log_weight(numeric), public.weight_history(int),
+  public.save_body_profile(text, int, numeric, numeric, numeric, text, text, int, text, int, int, int, int),
+  public.get_body_profile(), public.set_daily_kcal_target(int), public.weight_history(int),
   public.add_meal(text, int, int, int, int, int, text, jsonb), public.list_meals(date),
   public.delete_meal(uuid), public.consume_ai_quota(),
   public.recent_meals(int), public.meals_week(int), public.save_favorite_meal(text, int, int, int, int, int),
@@ -448,8 +477,8 @@ revoke execute on function
 from public, anon, authenticated;
 
 grant execute on function
-  public.save_body_profile(text, int, numeric, numeric, numeric, text, text, int, text, int, int, int),
-  public.get_body_profile(), public.log_weight(numeric), public.weight_history(int),
+  public.save_body_profile(text, int, numeric, numeric, numeric, text, text, int, text, int, int, int, int),
+  public.get_body_profile(), public.set_daily_kcal_target(int), public.weight_history(int),
   public.add_meal(text, int, int, int, int, int, text, jsonb), public.list_meals(date),
   public.delete_meal(uuid), public.consume_ai_quota(),
   public.recent_meals(int), public.meals_week(int), public.save_favorite_meal(text, int, int, int, int, int),

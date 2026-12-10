@@ -4,7 +4,7 @@ import type { MealEstimate } from '../../supabase/functions/_shared/meal.ts'
 import { GameApiError, rpc } from '../game/api.ts'
 import { requireClient } from '../lib/supabase.ts'
 import type { PreparedImage } from '../meal/image.ts'
-import type { BodyProfile } from './body.ts'
+import { computeNutrition, type BodyProfile } from './body.ts'
 
 export type { MealEstimate }
 
@@ -20,6 +20,7 @@ interface BodyRow {
   level: BodyProfile['level']
   workout_days: number
   exercises_per_session: number
+  daily_kcal_target: number | null
   pace: BodyProfile['pace']
   cheat_meals_per_week: number
   cheat_extra_kcal: number
@@ -30,6 +31,8 @@ export interface SavedBody {
   profile: BodyProfile
   /** Quando è partita la scheda (serve a sapere a che settimana siamo). */
   planStartedAt: Date
+  /** Le calorie del piano salvate sul server (servono ai punti "calorie giuste"). */
+  dailyKcalTarget: number | null
 }
 
 function fromRow(r: BodyRow): SavedBody {
@@ -49,6 +52,7 @@ function fromRow(r: BodyRow): SavedBody {
       cheatExtraKcal: r.cheat_extra_kcal,
     },
     planStartedAt: new Date(`${r.plan_started_at}T00:00:00`),
+    dailyKcalTarget: r.daily_kcal_target ?? null,
   }
 }
 
@@ -72,11 +76,17 @@ export async function saveBody(p: BodyProfile): Promise<SavedBody> {
     p_cheat_meals: p.cheatMealsPerWeek,
     p_cheat_extra_kcal: p.cheatExtraKcal,
     p_exercises_per_session: p.exercisesPerSession,
+    p_daily_kcal: computeNutrition(p).dailyKcal,
   })
   return fromRow(row)
 }
 
-export const logWeight = (kg: number) => rpc<null>('log_weight', { p_weight_kg: kg })
+/** Registra la pesata di oggi. Il server assegna i punti (pesata e, ogni 7 giorni di fila, il bonus). */
+export const logWeight = (kg: number) =>
+  rpc<{ weighin_points: number; streak_bonus: number; streak: number }>('log_weight', { p_weight_kg: kg })
+
+/** Aggiorna le calorie del piano sul server (dopo una nuova pesata cambiano). */
+export const setDailyKcalTarget = (kcal: number) => rpc<null>('set_daily_kcal_target', { p_daily_kcal: kcal })
 
 export interface WeightPoint {
   day: string

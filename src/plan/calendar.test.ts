@@ -94,3 +94,24 @@ describe('testo protetto', () => {
     expect(escapeIcsText('riga1\nriga2')).toBe('riga1\\nriga2')
   })
 })
+
+describe('promemoria personalizzato (pesata ogni mattina)', () => {
+  const ics = buildIcs({ weekdays: [0, 1, 2, 3, 4, 5, 6], time: '07:30', now: NOW, summary: 'Pesata FitArena ⚖️', description: 'Pesati a digiuno.', uidKey: 'pesata', durationMin: 5, alarmMin: 0 })
+  const lines = ics.split('\r\n')
+
+  it('un evento per ogni giorno, con il suo titolo e una durata breve', () => {
+    expect(lines.filter((l) => l === 'BEGIN:VEVENT')).toHaveLength(7)
+    expect(ics).toContain('SUMMARY:Pesata FitArena')
+    expect(ics).toContain('DESCRIPTION:Pesati a digiuno.')
+    expect(lines.filter((l) => l.startsWith('DTEND:'))[0]).toMatch(/T073500$/)
+    expect(ics).toContain('TRIGGER:-PT0M')
+  })
+
+  it('gli UID non si scontrano con quelli degli allenamenti', () => {
+    const train = buildIcs({ weekdays: [0], time: '07:30', now: NOW })
+    const a = lines.find((l) => l.startsWith('UID:fitarena-pesata-mo'))
+    const b = train.split('\r\n').find((l) => l.startsWith('UID:'))
+    expect(a).toBeDefined()
+    expect(a).not.toBe(b)
+  })
+})

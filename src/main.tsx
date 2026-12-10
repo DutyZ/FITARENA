@@ -5,6 +5,7 @@ import { AuthProvider } from './auth/AuthProvider.tsx'
 import './index.css'
 import './styles.game.css'
 import './styles.plan.css'
+import './styles.fx.css'
 import App from './App.tsx'
 
 applyTheme()

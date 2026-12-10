@@ -15,6 +15,8 @@ export const theme = {
   accent: '#c6ff3d', // colore principale (verde lime)
   accentText: '#0b0f14', // testo sopra l'accento
   accentDeep: '#7fc400', // accento più scuro (sfumature, barre, ombre dei pulsanti)
+  accent2: '#2de2e6', // secondo colore (azzurro elettrico): sfumature, anelli, evidenze
+  accent3: '#9b6bff', // terzo colore (viola): bagliori e dettagli
   success: '#3ddc84', // ripetizione valida
   danger: '#ff5a5f', // ripetizione sbagliata
   flame: '#ff8a1f', // serie giornaliera (fiamma)

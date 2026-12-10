@@ -1,4 +1,5 @@
 import { levelProgress } from '../game/scoring.ts'
+import CountUp from './CountUp.tsx'
 import type { LevelInfo, MyBadge, MyStats } from '../game/types.ts'
 
 export function LevelCard({ level, points }: { level: LevelInfo; points: number }) {
@@ -10,7 +11,9 @@ export function LevelCard({ level, points }: { level: LevelInfo; points: number 
           <small>Livello {level.level}</small>
           <h2>{level.name}</h2>
         </div>
-        <strong className="level__points">{points} pt</strong>
+        <strong className="level__points">
+          <CountUp value={points} /> pt
+        </strong>
       </div>
       <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress.ratio * 100)}>
         <span style={{ width: `${progress.ratio * 100}%` }} />
@@ -35,7 +38,7 @@ export function StreakCard({ streak }: { streak: MyStats['streak'] }) {
       </span>
       <div>
         <h2>
-          {streak.current} {streak.current === 1 ? 'giorno' : 'giorni'} di fila
+          <CountUp value={streak.current} /> {streak.current === 1 ? 'giorno' : 'giorni'} di fila
         </h2>
         <small>
           {hint} · record {streak.longest}

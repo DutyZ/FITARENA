@@ -1,8 +1,10 @@
-import { useMemo, useState, type FormEvent } from 'react'
-import { GameApiError } from '../game/api.ts'
+import { useMemo, useState } from 'react'
 import { useAsync } from '../game/useAsync.ts'
-import { fetchWeightHistory, logWeight, type SavedBody } from '../plan/api.ts'
-import { computeNutrition, formatWeeks, LIMITS, type Eta, type NutritionPlan } from '../plan/body.ts'
+import { fetchWeightHistory, type SavedBody } from '../plan/api.ts'
+import { computeNutrition, formatWeeks, type Eta, type NutritionPlan } from '../plan/body.ts'
+import CountUp from './CountUp.tsx'
+import ExpenditureCard from './ExpenditureCard.tsx'
+import WeighInCard from './WeighInCard.tsx'
 import Loadable from './Loadable.tsx'
 import WeightChart from './WeightChart.tsx'
 
@@ -28,10 +30,18 @@ export default function NutritionView({ body, onWeightLogged }: { body: SavedBod
 
   return (
     <div className="stack">
+      <WeighInCard
+        body={body}
+        onLogged={() => {
+          history.reload()
+          onWeightLogged()
+        }}
+      />
+
       <section className="card kcal" aria-label="Calorie al giorno">
         <small>{goal}</small>
         <strong className="kcal__big">
-          {plan.dailyKcal} <span>kcal al giorno</span>
+          <CountUp value={plan.dailyKcal} /> <span>kcal al giorno</span>
         </strong>
         <dl className="kcal__facts">
           <div>
@@ -72,55 +82,10 @@ export default function NutritionView({ body, onWeightLogged }: { body: SavedBod
       <section className="card" aria-label="Peso">
         <h3>Il tuo peso</h3>
         <Loadable state={history}>{(points) => <WeightChart points={points} target={p.targetWeightKg} />}</Loadable>
-        <WeightForm
-          current={p.weightKg}
-          onLogged={() => {
-            history.reload()
-            onWeightLogged()
-          }}
-        />
       </section>
+
+      <ExpenditureCard plan={plan} refreshKey={p.weightKg} />
     </div>
-  )
-}
-
-function WeightForm({ current, onLogged }: { current: number; onLogged: () => void }) {
-  const [value, setValue] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null)
-
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    const kg = Number(value.replace(',', '.'))
-    if (busy) return
-    if (!Number.isFinite(kg) || kg < LIMITS.weightKg.min || kg > LIMITS.weightKg.max) {
-      setMsg({ text: `Inserisci un peso tra ${LIMITS.weightKg.min} e ${LIMITS.weightKg.max} kg.`, ok: false })
-      return
-    }
-    setBusy(true)
-    setMsg(null)
-    try {
-      await logWeight(kg)
-      setValue('')
-      setMsg({ text: 'Peso registrato: ho aggiornato il piano.', ok: true })
-      onLogged()
-    } catch (err) {
-      setMsg({ text: err instanceof GameApiError ? err.message : 'Non sono riuscito a salvare il peso.', ok: false })
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <form onSubmit={submit} className="weightform">
-      <div className="friends__add">
-        <input value={value} onChange={(e) => setValue(e.target.value)} inputMode="decimal" placeholder={`Oggi peso… (ora ${current} kg)`} aria-label="Peso di oggi in chili" />
-        <button type="submit" className="btn btn--small" disabled={busy || !value.trim()}>
-          Registra
-        </button>
-      </div>
-      {msg && <p className={msg.ok ? 'form__ok' : 'form__error'}>{msg.text}</p>}
-    </form>
   )
 }
 

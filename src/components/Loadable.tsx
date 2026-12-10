@@ -16,9 +16,11 @@ export default function Loadable<T>({ state, children }: { state: AsyncState<T>;
     )
   }
   return (
-    <p className="cam__loading">
-      <span className="spinner" aria-hidden="true" />
-      Carico…
-    </p>
+    <div className="skeleton" role="status" aria-busy="true">
+      <span className="skeleton__line skeleton__line--wide" />
+      <span className="skeleton__line" />
+      <span className="skeleton__line skeleton__line--short" />
+      <span className="sr-only">Carico…</span>
+    </div>
   )
 }

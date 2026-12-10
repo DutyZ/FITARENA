@@ -3,7 +3,7 @@
 --
 -- Come usarlo: Supabase → SQL Editor → New query → incolla TUTTO → Run.
 -- Alla fine deve comparire una riga con: esercizi = 6, livelli = 10, badge = 17 (o più, se ne hai aggiunti).
--- Si può rieseguire senza danni. File GENERATO (schema.sql + fitness.sql + challenges.sql + regole di GAME.md): non modificarlo a mano,
+-- Si può rieseguire senza danni. File GENERATO (schema.sql + fitness.sql + wellness.sql + challenges.sql + regole di GAME.md): non modificarlo a mano,
 -- rigeneralo con `npm run game:sql`.
 -- ════════════════════════════════════════════════════════════════════════════
 
@@ -761,6 +761,12 @@ alter table public.body_profiles drop constraint if exists body_profiles_exercis
 alter table public.body_profiles
   add constraint body_profiles_exercises_per_session_check check (exercises_per_session between 3 and 6);
 
+-- Calorie al giorno del piano (calcolate dall'app, ma controllate qui: vedi save_body_profile)
+alter table public.body_profiles add column if not exists daily_kcal_target int;
+alter table public.body_profiles drop constraint if exists body_profiles_daily_kcal_target_check;
+alter table public.body_profiles
+  add constraint body_profiles_daily_kcal_target_check check (daily_kcal_target is null or daily_kcal_target between 800 and 6000);
+
 create table if not exists public.weight_log (
   user_id   uuid not null references public.profiles (id) on delete cascade,
   day       date not null,
@@ -817,13 +823,23 @@ revoke all on public.body_profiles, public.weight_log, public.meals, public.ai_r
 
 -- ───────────────────────── 2. Corpo e obiettivo ─────────────────────────
 
--- Versione precedente (senza "esercizi per allenamento"): la tolgo, altrimenti resterebbe come doppione
+-- Fabbisogno per mantenere il peso (Mifflin-St Jeor × stile di vita), kcal al giorno.
+-- Serve a controllare che le calorie del piano siano plausibili (stessa formula dell'app).
+create or replace function public.maintenance_kcal(p_sex text, p_age int, p_height numeric, p_weight numeric, p_activity text)
+returns numeric
+language sql immutable as $$
+  select (10 * p_weight + 6.25 * p_height - 5 * p_age + case when p_sex = 'male' then 5 else -161 end)
+         * case p_activity when 'sedentary' then 1.2 when 'light' then 1.375 when 'moderate' then 1.55 else 1.725 end
+$$;
+
+-- Versioni precedenti: le tolgo, altrimenti resterebbero come doppioni
 drop function if exists public.save_body_profile(text, int, numeric, numeric, numeric, text, text, int, text, int, int);
+drop function if exists public.save_body_profile(text, int, numeric, numeric, numeric, text, text, int, text, int, int, int);
 
 create or replace function public.save_body_profile(
   p_sex text, p_age int, p_height_cm numeric, p_weight_kg numeric, p_target_kg numeric,
   p_activity text, p_level text, p_workout_days int, p_pace text,
-  p_cheat_meals int, p_cheat_extra_kcal int, p_exercises_per_session int default 4
+  p_cheat_meals int, p_cheat_extra_kcal int, p_exercises_per_session int default 4, p_daily_kcal int default null
 ) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
@@ -851,6 +867,14 @@ begin
     raise exception 'invalid_profile';
   end if;
 
+  -- Le calorie del piano devono essere plausibili rispetto al fabbisogno (altrimenti le "calorie giuste" sarebbero un trucco)
+  if p_daily_kcal is not null and (
+       p_daily_kcal not between 800 and 6000
+       or p_daily_kcal < 0.6 * public.maintenance_kcal(p_sex, p_age, p_height_cm, p_weight_kg, p_activity)
+       or p_daily_kcal > 1.4 * public.maintenance_kcal(p_sex, p_age, p_height_cm, p_weight_kg, p_activity)) then
+    raise exception 'invalid_profile';
+  end if;
+
   -- Obiettivo troppo basso: indice di massa corporea sotto 18,5
   if p_target_kg < p_weight_kg and p_target_kg / power(p_height_cm / 100.0, 2) < 18.5 then
     raise exception 'target_too_low';
@@ -858,10 +882,10 @@ begin
 
   insert into public.body_profiles as b (
     user_id, sex, birth_year, height_cm, weight_kg, target_weight_kg, activity, level,
-    workout_days, pace, cheat_meals_per_week, cheat_extra_kcal, exercises_per_session, plan_started_at
+    workout_days, pace, cheat_meals_per_week, cheat_extra_kcal, exercises_per_session, daily_kcal_target, plan_started_at
   ) values (
     uid, p_sex, this_year - p_age, p_height_cm, p_weight_kg, p_target_kg, p_activity, p_level,
-    p_workout_days, p_pace, p_cheat_meals, p_cheat_extra_kcal, p_exercises_per_session, today
+    p_workout_days, p_pace, p_cheat_meals, p_cheat_extra_kcal, p_exercises_per_session, p_daily_kcal, today
   )
   on conflict (user_id) do update set
     sex = excluded.sex, birth_year = excluded.birth_year, height_cm = excluded.height_cm,
@@ -869,7 +893,7 @@ begin
     activity = excluded.activity, level = excluded.level, workout_days = excluded.workout_days,
     pace = excluded.pace, cheat_meals_per_week = excluded.cheat_meals_per_week,
     cheat_extra_kcal = excluded.cheat_extra_kcal, exercises_per_session = excluded.exercises_per_session,
-    updated_at = now();
+    daily_kcal_target = excluded.daily_kcal_target, updated_at = now();
 
   -- Il peso di oggi entra nello storico
   insert into public.weight_log (user_id, day, weight_kg) values (uid, today, p_weight_kg)
@@ -902,23 +926,28 @@ begin
     'cheat_meals_per_week', b.cheat_meals_per_week,
     'cheat_extra_kcal', b.cheat_extra_kcal,
     'exercises_per_session', b.exercises_per_session,
+    'daily_kcal_target', b.daily_kcal_target,
     'plan_started_at', b.plan_started_at
   );
 end
 $$;
 
--- Registra il peso di oggi (aggiorna anche il peso "attuale" del profilo, se già compilato)
-create or replace function public.log_weight(p_weight_kg numeric) returns void
+-- Aggiorna le calorie del piano (l'app le ricalcola quando cambia il peso). Stessi controlli di save_body_profile.
+create or replace function public.set_daily_kcal_target(p_daily_kcal int) returns void
 language plpgsql security definer set search_path = public as $$
-declare uid uuid := auth.uid();
+declare
+  uid uuid := auth.uid();
+  b public.body_profiles%rowtype;
+  m numeric;
 begin
   if uid is null then raise exception 'not_authenticated'; end if;
-  if p_weight_kg is null or p_weight_kg not between 35 and 250 then raise exception 'invalid_values'; end if;
-
-  insert into public.weight_log (user_id, day, weight_kg) values (uid, public.today_local(), p_weight_kg)
-  on conflict (user_id, day) do update set weight_kg = excluded.weight_kg;
-
-  update public.body_profiles set weight_kg = p_weight_kg, updated_at = now() where user_id = uid;
+  select * into b from public.body_profiles where user_id = uid;
+  if not found then raise exception 'invalid_profile'; end if;
+  m := public.maintenance_kcal(b.sex, extract(year from public.today_local())::int - b.birth_year, b.height_cm, b.weight_kg, b.activity);
+  if p_daily_kcal is null or p_daily_kcal not between 800 and 6000 or p_daily_kcal < 0.6 * m or p_daily_kcal > 1.4 * m then
+    raise exception 'invalid_profile';
+  end if;
+  update public.body_profiles set daily_kcal_target = p_daily_kcal where user_id = uid;
 end
 $$;
 
@@ -1161,8 +1190,8 @@ $$;
 -- Le funzioni nuove nascono chiuse; riapro solo quelle che l'app deve chiamare.
 
 revoke execute on function
-  public.save_body_profile(text, int, numeric, numeric, numeric, text, text, int, text, int, int, int),
-  public.get_body_profile(), public.log_weight(numeric), public.weight_history(int),
+  public.save_body_profile(text, int, numeric, numeric, numeric, text, text, int, text, int, int, int, int),
+  public.get_body_profile(), public.set_daily_kcal_target(int), public.weight_history(int),
   public.add_meal(text, int, int, int, int, int, text, jsonb), public.list_meals(date),
   public.delete_meal(uuid), public.consume_ai_quota(),
   public.recent_meals(int), public.meals_week(int), public.save_favorite_meal(text, int, int, int, int, int),
@@ -1171,13 +1200,239 @@ revoke execute on function
 from public, anon, authenticated;
 
 grant execute on function
-  public.save_body_profile(text, int, numeric, numeric, numeric, text, text, int, text, int, int, int),
-  public.get_body_profile(), public.log_weight(numeric), public.weight_history(int),
+  public.save_body_profile(text, int, numeric, numeric, numeric, text, text, int, text, int, int, int, int),
+  public.get_body_profile(), public.set_daily_kcal_target(int), public.weight_history(int),
   public.add_meal(text, int, int, int, int, int, text, jsonb), public.list_meals(date),
   public.delete_meal(uuid), public.consume_ai_quota(),
   public.recent_meals(int), public.meals_week(int), public.save_favorite_meal(text, int, int, int, int, int),
   public.list_favorite_meals(), public.delete_favorite_meal(uuid),
   public.export_my_data(), public.delete_my_account(text)
+to authenticated;
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- FitArena — pesata quotidiana, dieta e "punti costanza"
+--
+-- Di solito NON serve a mano: è già dentro supabase/setup.sql (il file unico). Si può rieseguire senza danni.
+--
+-- La classifica "Costanza" premia l'impegno di ogni giorno, non solo gli allenamenti:
+--   • pesata del giorno ........................ +3 punti (una al giorno)
+--   • 7 giorni di pesate di fila ............... +10 punti (a ogni settimana piena)
+--   • giorno con le calorie giuste ............. +6 punti (entro ±10% dall'obiettivo) o +3 (entro ±20%),
+--                                                con almeno 3 pasti registrati
+--   • settimana "nella direzione giusta" ....... +10 punti (media del peso verso l'obiettivo, a ritmo sano)
+-- I punti li assegna il database, una volta sola per giorno. Gli amici vedono SOLO punti, serie e conteggi:
+-- mai il peso né le calorie.
+-- ════════════════════════════════════════════════════════════════════════════
+
+create table if not exists public.wellness_points (
+  user_id    uuid not null references public.profiles (id) on delete cascade,
+  day        date not null,
+  kind       text not null check (kind in ('weighin', 'weighin_streak', 'diet', 'progress')),
+  points     int  not null check (points between 1 and 50),
+  created_at timestamptz not null default now(),
+  primary key (user_id, day, kind)
+);
+create index if not exists wellness_points_day on public.wellness_points (day);
+
+alter table public.wellness_points enable row level security;
+revoke all on public.wellness_points from anon, authenticated;
+
+-- Giorni di pesate consecutive che arrivano a oggi (o a ieri: la serie non si spezza finché non salti un giorno intero)
+create or replace function public.weighin_streak(p_uid uuid) returns int
+language sql stable security definer set search_path = public as $$
+  with d as (
+    select day, row_number() over (order by day desc) as rn from public.weight_log where user_id = p_uid
+  ), last as (select max(day) as last_day from d)
+  select case
+    when (select last_day from last) is null or (select last_day from last) < public.today_local() - 1 then 0
+    else (select count(*)::int from d, last where d.day = last.last_day - (d.rn - 1)::int)
+  end
+$$;
+
+-- Registra il peso di oggi: aggiorna storico e profilo e assegna i punti della pesata
+drop function if exists public.log_weight(numeric);
+create or replace function public.log_weight(p_weight_kg numeric) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  uid uuid := auth.uid();
+  today date := public.today_local();
+  weigh_pts int := public.setting_int('wellness_weighin_points', 3);
+  streak_pts int := public.setting_int('wellness_streak_points', 10);
+  got_weighin boolean := false;
+  got_bonus boolean := false;
+  streak int;
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  if p_weight_kg is null or p_weight_kg not between 35 and 250 then raise exception 'invalid_values'; end if;
+
+  insert into public.weight_log (user_id, day, weight_kg) values (uid, today, p_weight_kg)
+  on conflict (user_id, day) do update set weight_kg = excluded.weight_kg;
+  update public.body_profiles set weight_kg = p_weight_kg, updated_at = now() where user_id = uid;
+
+  insert into public.wellness_points (user_id, day, kind, points) values (uid, today, 'weighin', weigh_pts)
+  on conflict do nothing;
+  got_weighin := found;
+
+  streak := public.weighin_streak(uid);
+  if streak > 0 and streak % 7 = 0 then
+    insert into public.wellness_points (user_id, day, kind, points) values (uid, today, 'weighin_streak', streak_pts)
+    on conflict do nothing;
+    got_bonus := found;
+  end if;
+
+  return jsonb_build_object(
+    'weighin_points', case when got_weighin then weigh_pts else 0 end,
+    'streak_bonus',   case when got_bonus then streak_pts else 0 end,
+    'streak',         streak
+  );
+end
+$$;
+
+-- Assegna i punti "maturati" (giorni con le calorie giuste, settimana nella direzione giusta).
+-- L'app la chiama quando si apre; si può chiamare quante volte si vuole: ogni giorno vale una volta sola.
+create or replace function public.claim_wellness() returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  uid uuid := auth.uid();
+  today date := public.today_local();
+  b public.body_profiles%rowtype;
+  d date;
+  total int;
+  n int;
+  pts int;
+  ratio numeric;
+  wk date := (date_trunc('week', today::timestamp))::date;   -- lunedì di questa settimana
+  prev_start date := wk - 7;
+  prev2_start date := wk - 14;
+  avg_now numeric;
+  avg_before numeric;
+  cnt_now int;
+  cnt_before int;
+  delta numeric;
+  goal numeric;
+  ok boolean := false;
+  awarded jsonb := '[]'::jsonb;
+  sum_new int := 0;
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  select * into b from public.body_profiles where user_id = uid;
+  if not found then return jsonb_build_object('awarded', awarded, 'total', 0); end if;
+
+  -- 1) Giorni con le calorie giuste: solo gli ultimi 3 giorni passati (così l'obiettivo non si può "adattare" a posteriori)
+  if b.daily_kcal_target is not null then
+    for d in select generate_series(today - 3, today - 1, interval '1 day')::date loop
+      continue when exists (select 1 from public.wellness_points w where w.user_id = uid and w.day = d and w.kind = 'diet');
+      select coalesce(sum(m.kcal), 0), count(*) into total, n from public.meals m where m.user_id = uid and m.day = d;
+      continue when n < 3;
+      ratio := abs(total - b.daily_kcal_target)::numeric / b.daily_kcal_target;
+      pts := case when ratio <= 0.10 then public.setting_int('wellness_diet_points', 6)
+                  when ratio <= 0.20 then public.setting_int('wellness_diet_points_close', 3)
+                  else 0 end;
+      continue when pts = 0;
+      insert into public.wellness_points (user_id, day, kind, points) values (uid, d, 'diet', pts) on conflict do nothing;
+      if found then
+        awarded := awarded || jsonb_build_object('kind', 'diet', 'day', d, 'points', pts);
+        sum_new := sum_new + pts;
+      end if;
+    end loop;
+  end if;
+
+  -- 2) Settimana appena finita: la media del peso si è mossa nella direzione dell'obiettivo, a ritmo sano?
+  if not exists (select 1 from public.wellness_points w where w.user_id = uid and w.day = prev_start and w.kind = 'progress') then
+    select avg(l.weight_kg), count(*) into avg_now, cnt_now from public.weight_log l
+      where l.user_id = uid and l.day >= prev_start and l.day < wk;
+    select avg(l.weight_kg), count(*) into avg_before, cnt_before from public.weight_log l
+      where l.user_id = uid and l.day >= prev2_start and l.day < prev_start;
+    if cnt_now >= 3 and cnt_before >= 3 then
+      delta := avg_now - avg_before;                  -- > 0 = è salito
+      goal := b.target_weight_kg - b.weight_kg;       -- > 0 = vuole salire
+      if extract(year from today)::int - b.birth_year < 18 or abs(goal) < 0.5 then
+        ok := abs(delta) <= 0.4;                      -- mantenimento: peso stabile
+      elsif goal < 0 then
+        ok := delta <= -0.1 and delta >= -1.2;        -- dimagrire: scende, ma non troppo in fretta
+      else
+        ok := delta >= 0.05 and delta <= 0.8;         -- mettere massa: sale, ma non troppo in fretta
+      end if;
+      if ok then
+        pts := public.setting_int('wellness_progress_points', 10);
+        insert into public.wellness_points (user_id, day, kind, points) values (uid, prev_start, 'progress', pts) on conflict do nothing;
+        if found then
+          awarded := awarded || jsonb_build_object('kind', 'progress', 'day', prev_start, 'points', pts);
+          sum_new := sum_new + pts;
+        end if;
+      end if;
+    end if;
+  end if;
+
+  return jsonb_build_object('awarded', awarded, 'total', sum_new);
+end
+$$;
+
+-- Il mio riepilogo "costanza"
+create or replace function public.my_wellness() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  uid uuid := auth.uid();
+  today date := public.today_local();
+  wk date := (date_trunc('week', today::timestamp))::date;
+  mo date := (date_trunc('month', today::timestamp))::date;
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  return jsonb_build_object(
+    'points_week',  coalesce((select sum(points) from public.wellness_points where user_id = uid and day >= wk), 0)::int,
+    'points_month', coalesce((select sum(points) from public.wellness_points where user_id = uid and day >= mo), 0)::int,
+    'points_all',   coalesce((select sum(points) from public.wellness_points where user_id = uid), 0)::int,
+    'weighin_streak', public.weighin_streak(uid),
+    'weighed_today', exists (select 1 from public.weight_log where user_id = uid and day = today),
+    'weighin_days', (select count(*) from public.weight_log where user_id = uid)::int
+  );
+end
+$$;
+
+-- Classifica "Costanza" tra me e i miei amici: 'week', 'month' o 'all'. Solo punti, serie e conteggi.
+create or replace function public.wellness_leaderboard(p_period text)
+returns table (rank int, user_id uuid, username text, display_name text,
+               points int, weighins int, diet_days int, streak int, is_me boolean)
+language plpgsql stable security definer set search_path = public as $$
+declare
+  uid uuid := auth.uid();
+  b record;
+  tz text := public.app_tz();
+  d_start date;
+  d_end date;
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  select * into b from public.period_bounds(p_period, 0);
+  d_start := case when isfinite(b.start_at) then (b.start_at at time zone tz)::date else '-infinity'::date end;
+  d_end   := case when isfinite(b.end_at)   then (b.end_at   at time zone tz)::date else 'infinity'::date end;
+  return query
+  with agg as (
+    select w.user_id as u,
+           sum(w.points)::int as pts,
+           count(*) filter (where w.kind = 'weighin')::int as wi,
+           count(*) filter (where w.kind = 'diet')::int as dd
+    from public.wellness_points w
+    where w.user_id in (select public.circle_of(uid)) and w.day >= d_start and w.day < d_end
+    group by w.user_id
+  )
+  select (rank() over (order by coalesce(a.pts, 0) desc, coalesce(a.wi, 0) desc))::int,
+         p.id, p.username, p.display_name,
+         coalesce(a.pts, 0), coalesce(a.wi, 0), coalesce(a.dd, 0),
+         public.weighin_streak(p.id),
+         (p.id = uid)
+  from public.profiles p left join agg a on a.u = p.id
+  where p.id in (select public.circle_of(uid))
+  order by 1, p.username;
+end
+$$;
+
+revoke execute on function
+  public.weighin_streak(uuid), public.log_weight(numeric), public.claim_wellness(),
+  public.my_wellness(), public.wellness_leaderboard(text)
+from public, anon, authenticated;
+
+grant execute on function
+  public.log_weight(numeric), public.claim_wellness(), public.my_wellness(), public.wellness_leaderboard(text)
 to authenticated;
 
 -- ════════════════════════════════════════════════════════════════════════════

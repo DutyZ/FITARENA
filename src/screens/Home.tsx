@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { useAuth } from '../auth/context.ts'
 import { LevelCard, StreakCard } from '../components/GameCards.tsx'
+import CountUp from '../components/CountUp.tsx'
 import Loadable from '../components/Loadable.tsx'
 import Logo from '../components/Logo.tsx'
 import NeedsAccount from '../components/NeedsAccount.tsx'
-import { fetchMyProfile, fetchMyStats } from '../game/api.ts'
+import { fetchMyProfile, fetchMyStats, fetchMyWellness, fetchWellnessBoard } from '../game/api.ts'
+import { rivalry, rivalryText } from '../game/wellness.ts'
 import { useAsync } from '../game/useAsync.ts'
 import { fetchBody } from '../plan/api.ts'
 import { buildWorkoutPlan, planPosition, sessionForToday, WEEKDAYS } from '../plan/workoutPlan.ts'
@@ -25,6 +27,7 @@ function HomeContent({ userId, onTrain, onOpenRecap, onOpenPlan }: Props & { use
   const stats = useAsync(fetchMyStats, [userId])
   const profile = useAsync(fetchMyProfile, [userId])
   const body = useAsync(fetchBody, [userId])
+  const wellness = useAsync(async () => ({ me: await fetchMyWellness(), board: await fetchWellnessBoard('week') }), [userId])
 
   return (
     <section className="screen">
@@ -40,11 +43,15 @@ function HomeContent({ userId, onTrain, onOpenRecap, onOpenPlan }: Props & { use
               <LevelCard level={s.level} points={s.totals.points} />
               <div className="reps__counters reps__counters--two">
                 <div className="counter">
-                  <strong>{s.week_points}</strong>
+                  <strong>
+                    <CountUp value={s.week_points} />
+                  </strong>
                   <span>Punti questa settimana</span>
                 </div>
                 <div className="counter">
-                  <strong>{s.month_points}</strong>
+                  <strong>
+                    <CountUp value={s.month_points} />
+                  </strong>
                   <span>Punti questo mese</span>
                 </div>
               </div>
@@ -52,6 +59,32 @@ function HomeContent({ userId, onTrain, onOpenRecap, onOpenPlan }: Props & { use
           )}
         </Loadable>
         <Loadable state={body}>{({ body: saved }) => <TodayCard body={saved} onOpenPlan={onOpenPlan} />}</Loadable>
+        {wellness.data && (
+          <section className="card homewell" aria-label="Costanza">
+            <h3>Costanza</h3>
+            <div className="homewell__row">
+              <div>
+                <strong>
+                  <CountUp value={wellness.data.me.points_week} />
+                </strong>
+                <span>punti questa settimana</span>
+              </div>
+              <div>
+                <strong>{wellness.data.me.weighin_streak}</strong>
+                <span>🔥 giorni di pesate</span>
+              </div>
+            </div>
+            {(() => {
+              const r = rivalry(wellness.data.board, userId)
+              return r ? <p className="muted">{rivalryText(r)}</p> : null
+            })()}
+            {!wellness.data.me.weighed_today && (
+              <button type="button" className="btn btn--small" onClick={onOpenPlan}>
+                Pesati oggi (+3 punti)
+              </button>
+            )}
+          </section>
+        )}
         <button type="button" className="btn" onClick={onTrain}>
           Allenati ora
         </button>

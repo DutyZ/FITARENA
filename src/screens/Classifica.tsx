@@ -6,16 +6,18 @@ import Loadable from '../components/Loadable.tsx'
 import NeedsAccount from '../components/NeedsAccount.tsx'
 import Podium from '../components/Podium.tsx'
 import RecapView from '../components/RecapView.tsx'
+import WellnessBoard from '../components/WellnessBoard.tsx'
 import { fetchLeaderboard } from '../game/api.ts'
 import { medal, plural } from '../game/scoring.ts'
 import type { LeaderRow, Period } from '../game/types.ts'
 import { useAsync } from '../game/useAsync.ts'
 
-export type ClassificaView = 'board' | 'podium' | 'recap' | 'sfide'
+export type ClassificaView = 'board' | 'podium' | 'recap' | 'sfide' | 'costanza'
 
 const VIEWS: { id: ClassificaView; label: string }[] = [
   { id: 'board', label: 'Classifica' },
   { id: 'podium', label: 'Podio' },
+  { id: 'costanza', label: 'Costanza' },
   { id: 'sfide', label: 'Sfide' },
   { id: 'recap', label: 'Recap' },
 ]
@@ -47,6 +49,7 @@ export default function Classifica({ view, onViewChange }: Props) {
         </div>
         {view === 'board' && <Board userId={user.id} />}
         {view === 'podium' && <PodiumView userId={user.id} />}
+        {view === 'costanza' && <WellnessBoard userId={user.id} />}
         {view === 'sfide' && <ChallengesView userId={user.id} />}
         {view === 'recap' && <RecapView userId={user.id} />}
       </div>

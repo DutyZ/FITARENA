@@ -5,7 +5,7 @@ import Confetti from './Confetti.tsx'
 const POSITIONS = [1, 2, 3] as const
 
 /** Podio animato con i primi tre (solo chi ha punti). I blocchi salgono uno dopo l'altro. */
-export default function Podium({ rows }: { rows: LeaderRow[] }) {
+export default function Podium({ rows, countLabel = (r) => plural(r.workouts, 'allenamento', 'allenamenti') }: { rows: LeaderRow[]; countLabel?: (r: LeaderRow) => string }) {
   const top = rows.filter((r) => r.points > 0).slice(0, 3)
   if (top.length === 0) {
     return (
@@ -53,7 +53,7 @@ export default function Podium({ rows }: { rows: LeaderRow[] }) {
         <p className="podium3__me">
           {iWin ? (
             <>
-              🏆 <strong>Sei in testa!</strong> {plural(me.workouts, 'allenamento', 'allenamenti')} · {me.points} punti
+              🏆 <strong>Sei in testa!</strong> {countLabel(me)} · {me.points} punti
             </>
           ) : (
             <>

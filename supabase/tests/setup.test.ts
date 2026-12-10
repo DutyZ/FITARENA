@@ -10,7 +10,7 @@ const read = (f: string) => readFileSync(join(root, f), 'utf8')
 
 describe('supabase/setup.sql — il file unico da incollare in Supabase', () => {
   it('è aggiornato rispetto a schema.sql, fitness.sql e GAME.md (altrimenti: npm run game:sql)', () => {
-    const expected = buildSetupSql(read('supabase/schema.sql'), [read('supabase/fitness.sql'), read('supabase/challenges.sql')], rulesToSql(parseGameRules(read('GAME.md'))))
+    const expected = buildSetupSql(read('supabase/schema.sql'), [read('supabase/fitness.sql'), read('supabase/wellness.sql'), read('supabase/challenges.sql')], rulesToSql(parseGameRules(read('GAME.md'))))
     expect(read('supabase/setup.sql')).toBe(expected)
   })
 

@@ -586,3 +586,465 @@ select:focus-visible {
   margin: 0;
   font-size: 0.88rem;
 }
+
+/* ═════════ Dieta, pesata, costanza: layout dei nuovi componenti ═════════ */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Caricamento "scheletro" */
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.skeleton__line {
+  display: block;
+  height: 14px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--surface2) 20%, color-mix(in srgb, var(--text) 14%, var(--surface2)) 50%, var(--surface2) 80%);
+  background-size: 220% 100%;
+  animation: skeleton-shimmer 1.3s linear infinite;
+}
+
+.skeleton__line--wide {
+  width: 85%;
+}
+
+.skeleton__line--short {
+  width: 45%;
+}
+
+/* Anello di avanzamento */
+.ring {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+}
+
+.ring svg {
+  position: absolute;
+  inset: 0;
+}
+
+.ring__track {
+  stroke: color-mix(in srgb, var(--text) 9%, transparent);
+}
+
+.ring__bar {
+  stroke: url(#ring-grad);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 60%, transparent));
+  transition: stroke-dashoffset 1.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ring--over .ring__bar {
+  stroke: var(--danger);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--danger) 60%, transparent));
+}
+
+.ring__center {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.ring__center strong {
+  font-size: 1.7rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ring__center small {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+}
+
+.todayring {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.todayring h3 {
+  margin-bottom: 4px;
+}
+
+.todayring p {
+  margin: 2px 0;
+}
+
+/* Dieta */
+.diet__head {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 16px;
+}
+
+.diet__head small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.diet__head strong {
+  font-size: 1.9rem;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.diet__head strong span {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.diet__head .muted,
+.diet__veg {
+  grid-column: 1 / -1;
+}
+
+.diet__veg {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.diet__veg input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+
+.daychips {
+  display: flex;
+  gap: 8px;
+  padding: 2px 0 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.daychips::-webkit-scrollbar {
+  display: none;
+}
+
+.daychip {
+  display: flex;
+  flex: 1 0 46px;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: capitalize;
+  cursor: pointer;
+}
+
+.daychip small {
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.daychip--today {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+.daychip--active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.meal header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.meal header small {
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.meal__kcal {
+  font-size: 1.3rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.meal__kcal span {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.meal__name {
+  margin: 4px 0 2px;
+  font-size: 1.05rem;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.meal__macros {
+  margin: 0 0 6px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.meal__ingredients {
+  margin-bottom: 10px;
+}
+
+.meal__ingredients summary {
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.meal__ingredients ul {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+
+.meal__ingredients li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 0;
+  border-top: 1px solid var(--border);
+}
+
+.meal__ingredients small {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.meal--done {
+  opacity: 0.75;
+}
+
+.alts {
+  margin: 12px 0 0;
+  padding: 0;
+  max-height: 280px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.alts li + li {
+  margin-top: 6px;
+}
+
+.alts button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.alts button small {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.alts__current {
+  border-color: var(--accent) !important;
+}
+
+.diet__total {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.diet__total strong {
+  font-size: 1.8rem;
+}
+
+/* Pesata */
+.weighin__status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.weighin__status strong {
+  display: block;
+}
+
+.weighin__status small {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.weighin__badge {
+  display: grid;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  font-size: 1.4rem;
+}
+
+.weighin__badge--done {
+  background: color-mix(in srgb, var(--success) 20%, var(--surface2));
+  border-color: var(--success);
+  color: var(--success);
+  font-weight: 900;
+}
+
+.weighin__form {
+  margin: 10px 0;
+}
+
+.weighin__remind {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.weighin__remind label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.weighin__remind input {
+  width: auto;
+  padding: 8px 10px;
+}
+
+.expend__big {
+  margin: 0 0 4px;
+  color: var(--accent);
+  font-size: 2.2rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.expend__big span {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.expend__verdict {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  background: var(--surface2);
+  border-radius: 12px;
+  font-weight: 700;
+}
+
+.expend__verdict--great {
+  background: color-mix(in srgb, var(--success) 18%, transparent);
+  color: var(--success);
+}
+
+.expend__verdict--off {
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  color: var(--danger);
+}
+
+/* Costanza */
+.homewell__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.homewell__row strong {
+  display: block;
+  font-size: 2rem;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.homewell__row span {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.homewell p {
+  margin: 0 0 10px;
+}
+
+.rivalry__text {
+  margin: 10px 0 0;
+  font-size: 1.02rem;
+  font-weight: 700;
+}
+
+@keyframes skeleton-shimmer {
+  to {
+    background-position: -220% 0;
+  }
+}
+
+.meal .meal__name {
+  font-style: normal;
+  font-weight: 800;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.weighin__remind {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+
+.weighin__remind input {
+  width: 122px;
+}
+
+.weighin__remind .btn {
+  grid-column: 1 / -1;
+  width: 100%;
+  white-space: nowrap;
+}

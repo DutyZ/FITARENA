@@ -67,6 +67,34 @@ export interface Challenge {
   members: ChallengeMember[]
 }
 
+/** Una riga della classifica "Costanza" (pesate, dieta, serie): mai pesi né calorie degli amici. */
+export interface WellnessRow {
+  rank: number
+  user_id: string
+  username: string
+  display_name: string
+  points: number
+  weighins: number
+  diet_days: number
+  streak: number
+  is_me: boolean
+}
+
+export interface MyWellness {
+  points_week: number
+  points_month: number
+  points_all: number
+  weighin_streak: number
+  weighed_today: boolean
+  weighin_days: number
+}
+
+export interface WellnessAward {
+  kind: 'diet' | 'progress'
+  day: string
+  points: number
+}
+
 export interface ExerciseStats {
   exercise: ExerciseId
   label: string

@@ -32,7 +32,8 @@ type Props = { active: TabId; onChange: (tab: TabId) => void }
 
 export default function BottomNav({ active, onChange }: Props) {
   return (
-    <nav className="nav" aria-label="Navigazione principale">
+    <nav className="nav" aria-label="Navigazione principale" style={{ '--idx': tabs.findIndex((t) => t.id === active), '--n': tabs.length } as React.CSSProperties}>
+      <span className="nav__pill" aria-hidden="true" />
       {tabs.map((t) => (
         <button
           key={t.id}

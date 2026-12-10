@@ -5,6 +5,9 @@ import type {
   FriendRequestResult,
   Challenge,
   LeaderRow,
+  MyWellness,
+  WellnessAward,
+  WellnessRow,
   MyStats,
   Period,
   Recap,
@@ -100,6 +103,14 @@ export async function fetchRecentWorkouts(limit = 15): Promise<WorkoutRow[]> {
   if (error) throw new GameApiError(codeOf(error), error)
   return data as WorkoutRow[]
 }
+
+// ───────────── Costanza: pesate, dieta e punti ─────────────
+
+export const fetchMyWellness = () => rpc<MyWellness>('my_wellness')
+export const fetchWellnessBoard = (period: Period) => rpc<WellnessRow[]>('wellness_leaderboard', { p_period: period })
+
+/** Assegna i punti maturati (giorni con le calorie giuste, settimana nella direzione giusta). */
+export const claimWellness = () => rpc<{ awarded: WellnessAward[]; total: number }>('claim_wellness')
 
 // ───────────── Sfide ─────────────
 

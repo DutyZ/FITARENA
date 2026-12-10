@@ -1,0 +1,571 @@
+/* ═══════════════════════════════════════════════════════════════════════════════
+   FitArena — look "premium": vetro, sfumature, bagliori e animazioni.
+   Va per ULTIMO: rifinisce index.css, styles.game.css e styles.plan.css.
+   I colori vengono da src/theme.ts (variabili --accent, --accent2, ...).
+   Le animazioni si spengono con "riduci movimento" (regola in fondo).
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  --radius: 20px;
+  --glass-border: color-mix(in srgb, var(--text) 10%, transparent);
+  --glass-top: color-mix(in srgb, var(--text) 8%, transparent);
+  --glass-bottom: color-mix(in srgb, var(--text) 2%, transparent);
+  --grad: linear-gradient(135deg, var(--accent), var(--accent2));
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ───── Sfondo: aurora che si muove piano ───── */
+body {
+  background: var(--bg);
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: -20%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(40% 35% at 15% 20%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
+    radial-gradient(38% 34% at 85% 12%, color-mix(in srgb, var(--accent2) 15%, transparent), transparent 70%),
+    radial-gradient(45% 40% at 70% 90%, color-mix(in srgb, var(--accent3) 16%, transparent), transparent 70%);
+  animation: aurora 22s ease-in-out infinite alternate;
+}
+
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(-55deg, transparent 0 26px, color-mix(in srgb, var(--text) 1.6%, transparent) 26px 27px);
+}
+
+#root {
+  position: relative;
+  z-index: 1;
+}
+
+/* ───── Schermate: entrano con una sfumatura ───── */
+.screen {
+  animation: screen-enter 0.55s var(--ease-out) backwards;
+}
+
+.screen__title {
+  width: fit-content;
+  background: linear-gradient(90deg, var(--text) 0%, var(--accent) 55%, var(--accent2) 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: title-flow 6s ease-in-out infinite alternate;
+}
+
+.screen__title::after {
+  background: var(--grad);
+  height: 5px;
+  width: 72px;
+  border-radius: 3px;
+}
+
+/* ───── Le cose dentro una pagina compaiono a cascata ───── */
+.stack > * {
+  animation: rise-in 0.6s var(--ease-out) backwards;
+}
+
+.stack > *:nth-child(1) { animation-delay: 0.03s; }
+.stack > *:nth-child(2) { animation-delay: 0.09s; }
+.stack > *:nth-child(3) { animation-delay: 0.15s; }
+.stack > *:nth-child(4) { animation-delay: 0.21s; }
+.stack > *:nth-child(5) { animation-delay: 0.27s; }
+.stack > *:nth-child(6) { animation-delay: 0.33s; }
+.stack > *:nth-child(7) { animation-delay: 0.39s; }
+.stack > *:nth-child(n + 8) { animation-delay: 0.45s; }
+
+/* ───── Card di vetro ───── */
+.card,
+.reps,
+.guide,
+.save,
+.notice {
+  position: relative;
+  border: 1px solid var(--glass-border);
+  border-left: 1px solid var(--glass-border);
+  border-radius: var(--radius);
+  background: linear-gradient(145deg, var(--glass-top), var(--glass-bottom)), color-mix(in srgb, var(--surface) 78%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  backdrop-filter: blur(14px) saturate(150%);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 color-mix(in srgb, var(--text) 9%, transparent);
+  transition: transform 0.25s var(--ease-out), box-shadow 0.25s var(--ease-out), border-color 0.25s;
+}
+
+.card::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 20px;
+  width: 44px;
+  height: 3px;
+  border-radius: 0 0 4px 4px;
+  background: var(--grad);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+@media (hover: hover) {
+  .card:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+}
+
+/* ───── Pulsanti ───── */
+.btn {
+  position: relative;
+  overflow: hidden;
+  border: 0;
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 62%, var(--accent2)) 100%);
+  color: var(--accent-text);
+  box-shadow:
+    0 5px 0 var(--accent-deep),
+    0 14px 30px color-mix(in srgb, var(--accent) 26%, transparent);
+  transition: transform 0.18s var(--ease-out), box-shadow 0.18s var(--ease-out), filter 0.2s;
+}
+
+.btn::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -70%;
+  width: 40%;
+  height: 100%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.5), transparent);
+  transform: skewX(-20deg);
+  animation: sheen 5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    filter: brightness(1.06);
+  }
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(4px) scale(0.985);
+  box-shadow: 0 1px 0 var(--accent-deep);
+}
+
+.btn--ghost {
+  background: linear-gradient(145deg, var(--glass-top), var(--glass-bottom)), color-mix(in srgb, var(--surface2) 80%, transparent);
+  border: 1px solid var(--glass-border);
+  color: var(--text);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--border) 100%, #000 30%);
+}
+
+.btn--ghost::after {
+  display: none;
+}
+
+.btn--small {
+  border-radius: 12px;
+}
+
+/* il pulsante principale della Home respira */
+.stack > .btn:not(.btn--ghost) {
+  animation: rise-in 0.6s var(--ease-out) backwards, glow-pulse 2.8s ease-in-out 1s infinite;
+}
+
+/* ───── Selettori a segmenti e a scelta ───── */
+.seg,
+.picker {
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.seg__item,
+.picker__item {
+  border-radius: 12px;
+  transition: background 0.3s var(--ease-out), color 0.2s, transform 0.2s var(--ease-out);
+}
+
+.seg__item--active,
+.picker__item--active {
+  background: var(--grad);
+  color: var(--accent-text);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--accent) 35%, transparent);
+  animation: pop 0.35s var(--ease-pop, ease-out);
+}
+
+/* ───── Campi ───── */
+input,
+select {
+  border-radius: 14px;
+  border-color: var(--glass-border);
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+input:focus-visible,
+select:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+/* ───── Barra in basso: galleggia, con la "pillola" che scivola ───── */
+.nav {
+  position: relative;
+  grid-template-columns: repeat(5, 1fr);
+  margin: 0 12px calc(env(safe-area-inset-bottom) + 10px);
+  padding: 0;
+  border: 1px solid var(--glass-border);
+  border-radius: 26px;
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  backdrop-filter: blur(20px) saturate(170%);
+  box-shadow:
+    0 16px 40px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 color-mix(in srgb, var(--text) 9%, transparent);
+}
+
+.nav__pill {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: calc(var(--idx, 0) * (100% / var(--n, 5)) + 4px);
+  width: calc(100% / var(--n, 5) - 8px);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: 20px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 22%, transparent), color-mix(in srgb, var(--accent2) 16%, transparent));
+  box-shadow: 0 0 26px color-mix(in srgb, var(--accent) 28%, transparent);
+  transition: left 0.5s var(--ease-out);
+}
+
+.nav__item {
+  z-index: 1;
+  height: 60px;
+  font-size: 0.66rem;
+}
+
+.nav__item::before {
+  display: none;
+}
+
+.nav__item--active .nav__icon {
+  animation: nav-bounce 0.5s var(--ease-pop, ease-out);
+}
+
+/* ───── Numeri e contatori ───── */
+.counter {
+  border: 1px solid var(--glass-border);
+  border-radius: 18px;
+  background: linear-gradient(145deg, var(--glass-top), var(--glass-bottom)), color-mix(in srgb, var(--surface) 78%, transparent);
+}
+
+.counter strong,
+.level__points,
+.kcal__big,
+.homewell__row strong {
+  background: var(--grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Il numero animato prende lo stile del suo contenitore (e non quello dei <span> "etichetta" vicini) */
+span.countup {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ───── Barre di avanzamento ───── */
+.bar {
+  height: 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+.bar > span {
+  position: relative;
+  background: var(--grad);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 50%, transparent);
+  transition: width 1.1s var(--ease-out);
+}
+
+.bar > span::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, 0.35) 50%, transparent 80%);
+  background-size: 200% 100%;
+  animation: bar-sheen 2.4s linear infinite;
+}
+
+/* ───── Serie giornaliera: fiamma viva ───── */
+.streak--hot {
+  background:
+    radial-gradient(120% 140% at 0% 50%, color-mix(in srgb, var(--flame) 22%, transparent), transparent 60%),
+    linear-gradient(145deg, var(--glass-top), var(--glass-bottom)),
+    color-mix(in srgb, var(--surface) 78%, transparent);
+  border-color: color-mix(in srgb, var(--flame) 40%, transparent);
+}
+
+.streak--hot::before {
+  background: linear-gradient(90deg, var(--flame), var(--gold));
+  box-shadow: 0 0 14px color-mix(in srgb, var(--flame) 70%, transparent);
+}
+
+.streak__flame {
+  filter: drop-shadow(0 0 12px color-mix(in srgb, var(--flame) 80%, transparent));
+}
+
+/* ───── Livello ───── */
+.level {
+  background:
+    radial-gradient(90% 120% at 100% 0%, color-mix(in srgb, var(--accent3) 22%, transparent), transparent 60%),
+    linear-gradient(145deg, var(--glass-top), var(--glass-bottom)),
+    color-mix(in srgb, var(--surface) 78%, transparent);
+}
+
+/* ───── Classifica: righe che scorrono dentro ───── */
+.lb__row {
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  background: linear-gradient(145deg, var(--glass-top), var(--glass-bottom)), color-mix(in srgb, var(--surface) 78%, transparent);
+  animation: slide-in 0.55s var(--ease-out) backwards;
+}
+
+.lb__row:nth-child(1) { animation-delay: 0.04s; }
+.lb__row:nth-child(2) { animation-delay: 0.1s; }
+.lb__row:nth-child(3) { animation-delay: 0.16s; }
+.lb__row:nth-child(4) { animation-delay: 0.22s; }
+.lb__row:nth-child(5) { animation-delay: 0.28s; }
+.lb__row:nth-child(n + 6) { animation-delay: 0.34s; }
+
+.lb__row--me {
+  border-color: var(--accent);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 16%, transparent), var(--glass-bottom)), color-mix(in srgb, var(--surface) 78%, transparent);
+  box-shadow: 0 0 26px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.lb__points {
+  background: var(--grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ───── Podio ───── */
+.step--1 .step__block {
+  background: linear-gradient(180deg, var(--gold), color-mix(in srgb, var(--gold) 55%, #000));
+  box-shadow: 0 0 36px color-mix(in srgb, var(--gold) 45%, transparent);
+}
+
+.step--2 .step__block {
+  background: linear-gradient(180deg, var(--silver), color-mix(in srgb, var(--silver) 50%, #000));
+}
+
+.step--3 .step__block {
+  background: linear-gradient(180deg, var(--bronze), color-mix(in srgb, var(--bronze) 50%, #000));
+}
+
+.step__avatar {
+  box-shadow: 0 0 22px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+.step__crown {
+  animation: crown-bob 2.4s ease-in-out infinite;
+}
+
+/* ───── Badge ottenuti: brillano ───── */
+.badges__item--earned {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 14%, transparent), var(--glass-bottom));
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.badges__item--earned .badges__icon {
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--accent) 70%, transparent));
+}
+
+/* ───── Avvisi in alto ───── */
+.syncbar {
+  position: relative;
+  margin: 8px 12px 0;
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+  animation: drop-in 0.6s var(--ease-out) backwards;
+}
+
+/* ───── Messaggi ───── */
+.form__ok,
+.form__error {
+  border-radius: 14px;
+  animation: pop 0.4s ease-out;
+}
+
+/* ───── Anello e dieta ───── */
+.meal--done {
+  border-color: color-mix(in srgb, var(--success) 50%, transparent);
+}
+
+.meal--done::before {
+  background: linear-gradient(90deg, var(--success), var(--accent));
+}
+
+.daychip--active {
+  background: var(--grad);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 30%, transparent);
+  transform: translateY(-2px);
+}
+
+.daychip {
+  transition: transform 0.25s var(--ease-out), background 0.25s;
+}
+
+/* ───── Schermata di accesso ───── */
+.auth {
+  animation: screen-enter 0.7s var(--ease-out) backwards;
+}
+
+.auth__logo {
+  filter: drop-shadow(0 0 22px color-mix(in srgb, var(--accent) 45%, transparent));
+}
+
+/* ═════════ Animazioni ═════════ */
+@keyframes aurora {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(3%, -2%, 0) scale(1.08);
+  }
+  100% {
+    transform: translate3d(-3%, 3%, 0) scale(1.03);
+  }
+}
+
+@keyframes screen-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(-26px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes sheen {
+  0%,
+  55% {
+    left: -70%;
+  }
+  80%,
+  100% {
+    left: 140%;
+  }
+}
+
+@keyframes bar-sheen {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes glow-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 5px 0 var(--accent-deep),
+      0 14px 30px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 5px 0 var(--accent-deep),
+      0 14px 44px color-mix(in srgb, var(--accent) 48%, transparent);
+  }
+}
+
+@keyframes title-flow {
+  to {
+    background-position: 100% 0;
+  }
+}
+
+@keyframes crown-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-6deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(6deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::before,
+  .btn::after,
+  .bar > span::after,
+  .screen__title,
+  .step__crown {
+    animation: none !important;
+  }
+}
+
+
+/* con molte voci (Classifica: 5) i segmenti restano su una riga */
+.seg__item {
+  padding-inline: 6px;
+  white-space: nowrap;
+}

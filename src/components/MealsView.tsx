@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { GameApiError } from '../game/api.ts'
 import { useAsync } from '../game/useAsync.ts'
 import { addMeal, deleteFavoriteMeal, deleteMeal, fetchFavoriteMeals, fetchMeals, fetchMealsWeek, fetchRecentMeals, saveFavoriteMeal, type Meal, type QuickMeal } from '../plan/api.ts'
+import CountUp from './CountUp.tsx'
 import Loadable from './Loadable.tsx'
 import MealCapture from './MealCapture.tsx'
+import Ring from './Ring.tsx'
 import WeekBars from './WeekBars.tsx'
 
 const timeFmt = new Intl.DateTimeFormat('it-IT', { hour: '2-digit', minute: '2-digit' })
@@ -63,23 +65,29 @@ export default function MealsView({ targetKcal }: { targetKcal: number | null })
       <Loadable state={day}>
         {(d) => {
           const left = targetKcal === null ? null : targetKcal - d.total_kcal
-          const pct = targetKcal ? Math.min(100, Math.round((d.total_kcal / targetKcal) * 100)) : 0
           return (
             <>
-              <section className="card" aria-label="Calorie di oggi">
-                <h3>Oggi</h3>
-                <p className="meals__total">
-                  <strong>{d.total_kcal}</strong>
-                  <span>{targetKcal ? ` / ${targetKcal} kcal` : ' kcal'}</span>
-                </p>
-                {targetKcal !== null && (
-                  <>
-                    <div className={'bar' + (left !== null && left < 0 ? ' bar--over' : '')} role="progressbar" aria-valuenow={d.total_kcal} aria-valuemin={0} aria-valuemax={targetKcal}>
-                      <span style={{ width: `${pct}%` }} />
-                    </div>
-                    <p className="muted">{left! >= 0 ? `Ti restano ${left} kcal.` : `Hai superato l’obiettivo di ${-left!} kcal.`}</p>
-                  </>
+              <section className="card todayring" aria-label="Calorie di oggi">
+                {targetKcal !== null ? (
+                  <Ring value={d.total_kcal} max={targetKcal} size={124} label={`${d.total_kcal} calorie su ${targetKcal}`}>
+                    <strong>
+                      <CountUp value={d.total_kcal} />
+                    </strong>
+                    <small>/ {targetKcal} kcal</small>
+                  </Ring>
+                ) : (
+                  <p className="meals__total">
+                    <strong>
+                      <CountUp value={d.total_kcal} />
+                    </strong>
+                    <span> kcal</span>
+                  </p>
                 )}
+                <div>
+                  <h3>Oggi</h3>
+                  {targetKcal !== null && <p className="muted">{left! >= 0 ? `Ti restano ${left} kcal.` : `Hai superato l’obiettivo di ${-left!} kcal.`}</p>}
+                  <p className="muted">{d.meals.length === 0 ? 'Ancora nessun pasto.' : `${d.meals.length} ${d.meals.length === 1 ? 'pasto' : 'pasti'} registrati.`}</p>
+                </div>
               </section>
 
               <MealCapture onAdded={reload} />
