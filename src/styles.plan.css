@@ -372,3 +372,217 @@ select:focus-visible {
 .capture__manual {
   padding-top: 4px;
 }
+
+/* ───── "Come si fa" nella scheda ───── */
+.planday__how {
+  margin-top: 4px;
+}
+
+.planday__how summary {
+  color: var(--accent);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.planday__how p {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+/* ───── Allenamenti in attesa di rete ───── */
+.syncbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px;
+  background: color-mix(in srgb, var(--success) 18%, var(--surface));
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.syncbar--wait {
+  background: color-mix(in srgb, var(--flame) 22%, var(--surface));
+}
+
+/* ───── Sfide ───── */
+.challenge header {
+  margin-bottom: 8px;
+}
+
+.challenge h3 {
+  margin-bottom: 2px;
+}
+
+.challenge header small {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.challenge--done {
+  opacity: 0.8;
+}
+
+.challenge__board {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.challenge__board li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  border-top: 1px solid var(--border);
+}
+
+.challenge__rank {
+  width: 1.6em;
+  color: var(--text-muted);
+  font-weight: 800;
+  text-align: center;
+}
+
+.challenge__name {
+  flex: 1;
+  min-width: 0;
+}
+
+.challenge__name small {
+  color: var(--text-muted);
+}
+
+.challenge__me {
+  color: var(--accent);
+}
+
+.challenge__friends {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.challenge__friends label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+}
+
+.challenge__friends input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  accent-color: var(--accent);
+}
+
+.challenge__friends small {
+  color: var(--text-muted);
+}
+
+/* ───── Calorie della settimana e pasti veloci ───── */
+.weekbars {
+  margin: 0;
+}
+
+.weekbars__plot {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  height: 120px;
+  padding-bottom: 16px;
+}
+
+.weekbars__col {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.weekbars__bar {
+  display: block;
+  width: 100%;
+  min-height: 2px;
+  background: var(--accent);
+  border-radius: 6px 6px 0 0;
+}
+
+.weekbars__bar--over {
+  background: var(--danger);
+}
+
+.weekbars__col small {
+  position: absolute;
+  bottom: -16px;
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  text-transform: capitalize;
+}
+
+.weekbars__target {
+  position: absolute;
+  right: 0;
+  left: 0;
+  border-top: 1px dashed var(--text-muted);
+  pointer-events: none;
+  margin-bottom: 16px;
+}
+
+.quickmeals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quickmeals button {
+  padding: 8px 12px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.quickmeals button small {
+  color: var(--text-muted);
+}
+
+.meals__star {
+  min-width: 2.2em;
+}
+
+/* ───── Cancellare l'account ───── */
+.btn.danger {
+  background: color-mix(in srgb, var(--danger) 85%, #000);
+  color: #fff;
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--danger) 55%, #000);
+}
+
+.btn--ghost.danger {
+  background: var(--surface2);
+  color: var(--danger);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--border) 100%, #000 25%);
+}
+
+.danger-zone {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--danger);
+  border-radius: 12px;
+}
+
+.danger-zone p {
+  margin: 0;
+  font-size: 0.88rem;
+}

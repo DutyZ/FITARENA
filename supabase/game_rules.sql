@@ -8,7 +8,9 @@ insert into public.exercise_rules (exercise, label, kind, points_per_valid_rep, 
   ('pushup', 'Piegamenti', 'reps', 1, null),
   ('squat', 'Squat', 'reps', 1, null),
   ('situp', 'Addominali', 'reps', 1, null),
-  ('plank', 'Plank', 'hold', 0, 5)
+  ('plank', 'Plank', 'hold', 0, 5),
+  ('lunge', 'Affondi', 'reps', 1, null),
+  ('bridge', 'Ponte glutei', 'reps', 1, null)
 on conflict (exercise) do update set label = excluded.label, kind = excluded.kind,
   points_per_valid_rep = excluded.points_per_valid_rep, seconds_per_point = excluded.seconds_per_point;
 
@@ -40,8 +42,9 @@ insert into public.badges (code, name, description, icon, metric, threshold, sor
   ('streak_30', 'Mese di fuoco', 'Ti alleni 30 giorni consecutivi', '🌋', 'streak', 30, 12),
   ('clean_10', 'Pulito', '10 ripetizioni valide senza nemmeno uno scarto', '✨', 'clean_reps', 10, 13),
   ('clean_25', 'Impeccabile', '25 ripetizioni valide senza nemmeno uno scarto', '💎', 'clean_reps', 25, 14),
-  ('all_rounder', 'Completo', 'Hai provato tutti e 4 gli esercizi', '🧩', 'exercises', 4, 15),
-  ('points_1000', 'Mille punti', 'Hai raggiunto 1000 punti', '⭐', 'points', 1000, 16)
+  ('all_rounder', 'Completo', 'Hai provato 4 esercizi diversi', '🧩', 'exercises', 4, 15),
+  ('all_rounder_6', 'Atleta completo', 'Hai provato tutti e 6 gli esercizi', '🏵️', 'exercises', 6, 16),
+  ('points_1000', 'Mille punti', 'Hai raggiunto 1000 punti', '⭐', 'points', 1000, 17)
 on conflict (code) do update set name = excluded.name, description = excluded.description, icon = excluded.icon,
   metric = excluded.metric, threshold = excluded.threshold, sort = excluded.sort;
 

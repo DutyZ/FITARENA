@@ -18,6 +18,18 @@ export function validateSignUp(f: SignUpFields): string | null {
   return null
 }
 
+/** Controlla un indirizzo email (per "password dimenticata"). */
+export function validateEmail(email: string): string | null {
+  return EMAIL_RE.test(email.trim()) ? null : 'Inserisci un indirizzo email valido.'
+}
+
+/** Nuova password + ripetizione. */
+export function validateNewPassword(password: string, confirm: string): string | null {
+  if (password.length < MIN_PASSWORD_LENGTH) return `La password deve avere almeno ${MIN_PASSWORD_LENGTH} caratteri.`
+  if (password !== confirm) return 'Le due password non coincidono.'
+  return null
+}
+
 export function validateSignIn(f: Pick<SignUpFields, 'email' | 'password'>): string | null {
   if (!EMAIL_RE.test(f.email.trim())) return 'Inserisci un indirizzo email valido.'
   if (!f.password) return 'Inserisci la password.'
@@ -30,6 +42,8 @@ export function describeAuthError(message: string): string {
   if (m.includes('invalid login credentials')) return 'Email o password non corrette.'
   if (m.includes('already registered') || m.includes('already been registered')) return 'Esiste già un account con questa email.'
   if (m.includes('email not confirmed')) return 'Prima conferma la tua email: ti abbiamo scritto un link.'
+  if (m.includes('different from the old') || m.includes('same password')) return 'La nuova password deve essere diversa da quella attuale.'
+  if (m.includes('session') || m.includes('expired') || m.includes('not authenticated')) return 'Il link è scaduto: richiedine uno nuovo.'
   if (m.includes('rate limit') || m.includes('too many')) return 'Troppi tentativi: riprova tra qualche minuto.'
   if (m.includes('password') && m.includes('characters')) return `La password deve avere almeno ${MIN_PASSWORD_LENGTH} caratteri.`
   if (m.includes('database error')) return 'Il nome utente non è valido oppure è già in uso.'

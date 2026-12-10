@@ -39,6 +39,32 @@ export interface SubmitResult {
   leveled_up: boolean
   new_badges: BadgeInfo[]
   streak: { current: number; longest: number }
+  /** true se il database aveva già questo salvataggio (l'app aveva riprovato): non è stato contato di nuovo. */
+  duplicate?: boolean
+}
+
+export interface ChallengeMember {
+  user_id: string
+  username: string
+  display_name: string
+  status: 'invited' | 'accepted'
+  score: number
+}
+
+export interface Challenge {
+  id: string
+  /** null = tutti gli esercizi (si contano i punti) */
+  exercise: string | null
+  label: string
+  metric: 'valid_reps' | 'seconds' | 'points'
+  starts_at: string
+  ends_at: string
+  finished: boolean
+  creator: string
+  is_creator: boolean
+  my_status: 'invited' | 'accepted'
+  /** Già in ordine di punteggio. */
+  members: ChallengeMember[]
 }
 
 export interface ExerciseStats {

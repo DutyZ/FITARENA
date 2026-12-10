@@ -21,6 +21,7 @@ const base: BodyProfile = {
   activity: 'light',
   level: 'beginner',
   workoutDays: 3,
+  exercisesPerSession: 4,
   pace: 'normal',
   cheatMealsPerWeek: 0,
   cheatExtraKcal: 600,
@@ -117,9 +118,10 @@ describe('tempo per arrivare all’obiettivo', () => {
     for (let i = 1; i < weeks.length; i++) expect(weeks[i]).toBeGreaterThanOrEqual(weeks[i - 1])
   })
 
-  it('chi vuole prendere massa ci arriva prima con gli sgarri', () => {
+  it('chi vuole prendere massa: gli sgarri NON accorciano i tempi (sono calorie grasse)', () => {
     const w = (m: number) => computeNutrition(p({ targetWeightKg: 98, cheatMealsPerWeek: m })).eta!.weeks
-    expect(w(2)).toBeLessThan(w(0))
+    expect(w(2)).toBe(w(0))
+    expect(w(4)).toBe(w(0))
   })
 
   it('compensazione: ripartisce le calorie degli sgarri sugli altri giorni', () => {
@@ -139,6 +141,60 @@ describe('tempo per arrivare all’obiettivo', () => {
   })
 })
 
+describe('sgarri per chi mette massa', () => {
+  const gain = (over: Partial<BodyProfile> = {}) => computeNutrition(p({ targetWeightKg: 98, pace: 'normal', ...over }))
+
+  it('gli sgarri rientrano nel budget settimanale: i giorni normali scendono', () => {
+    const n = gain({ cheatMealsPerWeek: 2, cheatExtraKcal: 600 })
+    expect(n.cheatsMode).toBe('budgeted')
+    expect(n.compensatedKcal).toBe(Math.round(n.dailyKcal - (2 * 600) / 7))
+    expect(n.compensatedKcal).toBeLessThan(n.dailyKcal)
+  })
+
+  it('con pochi sgarri si resta in surplus e il tempo non cambia', () => {
+    const n = gain({ cheatMealsPerWeek: 1, cheatExtraKcal: 500 })
+    expect(n.compensationPossible).toBe(true)
+    expect(n.eta!.weeks).toBe(n.etaNoCheats!.weeks)
+    expect(n.compensatedKcal).toBeGreaterThanOrEqual(n.maintenance)
+  })
+
+  it('con troppi sgarri i giorni normali andrebbero sotto il mantenimento: segnalato', () => {
+    const n = gain({ cheatMealsPerWeek: 7, cheatExtraKcal: 2000 })
+    expect(n.compensationPossible).toBe(false)
+    expect(n.warnings.join(' ')).toMatch(/mantenimento/)
+  })
+
+  it('mangiati in più, gli sgarri superano il limite utile per i muscoli', () => {
+    const few = gain({ cheatMealsPerWeek: 0 })
+    expect(few.cheatsOverLeanCap).toBe(false)
+    expect(few.leanSurplusCapWeek).toBe(Math.round(0.35 * 7700))
+    const many = gain({ cheatMealsPerWeek: 4, cheatExtraKcal: 800 })
+    expect(many.cheatsOverLeanCap).toBe(true)
+    expect(many.warnings.join(' ')).toMatch(/grasso/)
+  })
+
+  it('gli scenari 0-4 dicono surplus settimanale e calorie dei giorni normali', () => {
+    const { scenarios, dailyKcal } = gain({ cheatExtraKcal: 700 })
+    expect(scenarios[0].normalDayKcal).toBe(dailyKcal)
+    for (let i = 1; i < scenarios.length; i++) {
+      expect(scenarios[i].normalDayKcal).toBeLessThan(scenarios[i - 1].normalDayKcal)
+      expect(scenarios[i].weeklyBalanceIfExtra).toBeGreaterThan(scenarios[i - 1].weeklyBalanceIfExtra)
+    }
+  })
+
+  it('il surplus giornaliero per la massa è prudente (max +400 kcal)', () => {
+    expect(gain({ pace: 'fast' }).dailyDelta).toBeLessThanOrEqual(400)
+    expect(gain({ pace: 'fast' }).kgPerWeek).toBeLessThanOrEqual(0.36)
+  })
+
+  it('chi dimagrisce continua ad avere gli sgarri come calorie in più', () => {
+    const n = computeNutrition(p({ cheatMealsPerWeek: 2 }))
+    expect(n.cheatsMode).toBe('extra')
+    expect(n.leanSurplusCapWeek).toBeNull()
+    expect(n.eta!.weeks).toBeGreaterThan(n.etaNoCheats!.weeks)
+  })
+})
+
 describe('validazione', () => {
   it('un profilo corretto non ha errori', () => {
     expect(validateBodyProfile(base)).toEqual({})
@@ -153,6 +209,12 @@ describe('validazione', () => {
     const e = validateBodyProfile(p({ heightCm: 180, weightKg: 70, targetWeightKg: 55 }))
     expect(e.targetWeightKg).toMatch(/minimo sano/)
     expect(minHealthyWeightKg(180)).toBe(60.0)
+  })
+
+  it('gli esercizi per allenamento: da 3 a 6', () => {
+    expect(validateBodyProfile(p({ exercisesPerSession: 2 })).exercisesPerSession).toBeDefined()
+    expect(validateBodyProfile(p({ exercisesPerSession: 7 })).exercisesPerSession).toBeDefined()
+    expect(validateBodyProfile(p({ exercisesPerSession: 6 })).exercisesPerSession).toBeUndefined()
   })
 
   it('gli sgarri hanno un tetto', () => {

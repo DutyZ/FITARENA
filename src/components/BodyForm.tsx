@@ -39,6 +39,7 @@ interface Draft {
   activity: Activity
   level: FitnessLevel
   workoutDays: number
+  exercisesPerSession: number
   pace: Pace
   cheatMealsPerWeek: number
   cheatExtraKcal: string
@@ -56,6 +57,7 @@ function toDraft(p: BodyProfile | null): Draft {
     activity: p?.activity ?? 'light',
     level: p?.level ?? 'beginner',
     workoutDays: p?.workoutDays ?? 3,
+    exercisesPerSession: p?.exercisesPerSession ?? 4,
     pace: p?.pace ?? 'normal',
     cheatMealsPerWeek: p?.cheatMealsPerWeek ?? 0,
     cheatExtraKcal: String(p?.cheatExtraKcal ?? DEFAULT_CHEAT_EXTRA_KCAL),
@@ -72,6 +74,7 @@ function toProfile(d: Draft): BodyProfile {
     activity: d.activity,
     level: d.level,
     workoutDays: d.workoutDays,
+    exercisesPerSession: d.exercisesPerSession,
     pace: d.pace,
     cheatMealsPerWeek: d.cheatMealsPerWeek,
     cheatExtraKcal: num(d.cheatExtraKcal),
@@ -180,6 +183,13 @@ export default function BodyForm({ initial, onSaved, onCancel }: { initial: Body
         options={[1, 2, 3, 4, 5, 6].map((n) => ({ value: n, label: String(n) }))}
         onChange={(v) => set('workoutDays', v)}
       />
+      <Choice
+        label="Esercizi per allenamento"
+        value={draft.exercisesPerSession}
+        options={[3, 4, 5, 6].map((n) => ({ value: n, label: String(n) }))}
+        onChange={(v) => set('exercisesPerSession', v)}
+      />
+      <p className="muted">Anche se sei all’inizio puoi sceglierne di più: gli allenamenti durano di più ma lavori tutto il corpo. La scheda si rinnova da sola ogni 2 settimane, con varianti più difficili.</p>
       <Choice label="Ritmo verso l’obiettivo" value={draft.pace} options={PACE_OPTIONS} onChange={(v) => set('pace', v)} />
 
       <Choice

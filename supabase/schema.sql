@@ -22,13 +22,18 @@ create table if not exists public.game_settings (
 );
 
 create table if not exists public.exercise_rules (
-  exercise             text primary key check (exercise in ('pushup', 'squat', 'situp', 'plank')),
+  exercise             text primary key check (exercise ~ '^[a-z_]{2,30}$'),
   label                text not null,
   kind                 text not null check (kind in ('reps', 'hold')),
   points_per_valid_rep int  not null default 0 check (points_per_valid_rep >= 0),
   seconds_per_point    int  check (seconds_per_point is null or seconds_per_point > 0),
   check (kind <> 'hold' or seconds_per_point is not null)
 );
+
+-- Gli id degli esercizi non sono più un elenco fisso (così se ne aggiungono senza cambiare lo schema).
+-- Su un database già installato il vecchio vincolo va sostituito.
+alter table public.exercise_rules drop constraint if exists exercise_rules_exercise_check;
+alter table public.exercise_rules add constraint exercise_rules_exercise_check check (exercise ~ '^[a-z_]{2,30}$');
 
 create table if not exists public.levels (
   level      int  primary key check (level >= 1),
@@ -83,6 +88,9 @@ create table if not exists public.workouts (
   -- Giorno "di calendario" nel fuso dell'app (serve per le serie giornaliere)
   day           date not null
 );
+-- Codice scelto dall'app per ogni salvataggio: se la rete cade e l'app riprova, il database riconosce il doppione
+alter table public.workouts add column if not exists client_id uuid;
+create unique index if not exists workouts_client_id on public.workouts (user_id, client_id) where client_id is not null;
 create index if not exists workouts_user_time on public.workouts (user_id, created_at desc);
 create index if not exists workouts_time on public.workouts (created_at);
 
@@ -264,8 +272,11 @@ $$;
 
 -- L'UNICO modo per registrare un allenamento. I punti NON arrivano dall'app: li calcola questa
 -- funzione con le regole della tabella exercise_rules.
+-- Versione precedente (senza codice anti-doppione): la tolgo, altrimenti resterebbe come doppione della funzione
+drop function if exists public.submit_workout(text, int, int, int);
+
 create or replace function public.submit_workout(
-  p_exercise text, p_valid_reps int, p_rejected_reps int, p_seconds int
+  p_exercise text, p_valid_reps int, p_rejected_reps int, p_seconds int, p_client_id uuid default null
 ) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
@@ -281,6 +292,21 @@ declare
   streak record;
 begin
   if uid is null then raise exception 'not_authenticated'; end if;
+
+  -- Stesso salvataggio già arrivato (l'app ha riprovato dopo un problema di rete): non lo conto due volte
+  if p_client_id is not null then
+    select w.id, w.points into wid, pts from public.workouts w where w.user_id = uid and w.client_id = p_client_id;
+    if found then
+      select coalesce(sum(w.points), 0)::int into total_after from public.workouts w where w.user_id = uid;
+      select * into streak from public.calc_streak(uid);
+      return jsonb_build_object(
+        'workout_id', wid, 'points', pts, 'total_points', total_after,
+        'level', public.level_info(total_after), 'leveled_up', false, 'new_badges', '[]'::jsonb,
+        'streak', jsonb_build_object('current', streak.current_streak, 'longest', streak.longest_streak),
+        'duplicate', true
+      );
+    end if;
+  end if;
 
   select * into r from public.exercise_rules where exercise = p_exercise;
   if not found then raise exception 'unknown_exercise'; end if;
@@ -319,8 +345,8 @@ begin
   select coalesce(sum(w.points), 0)::int into total_before from public.workouts w where w.user_id = uid;
   level_before := (public.level_info(total_before) ->> 'level')::int;
 
-  insert into public.workouts (user_id, exercise, valid_reps, rejected_reps, seconds, points, day)
-  values (uid, p_exercise, p_valid_reps, p_rejected_reps, p_seconds, pts, public.today_local())
+  insert into public.workouts (user_id, exercise, valid_reps, rejected_reps, seconds, points, day, client_id)
+  values (uid, p_exercise, p_valid_reps, p_rejected_reps, p_seconds, pts, public.today_local(), p_client_id)
   returning id into wid;
 
   new_badges := public.award_badges(uid);
@@ -674,7 +700,7 @@ alter default privileges in schema public revoke all on tables from anon, authen
 
 grant execute on function public.username_available(text)                 to anon, authenticated;
 grant execute on function public.is_friend(uuid)                          to authenticated;
-grant execute on function public.submit_workout(text, int, int, int)      to authenticated;
+grant execute on function public.submit_workout(text, int, int, int, uuid) to authenticated;
 grant execute on function public.my_stats()                               to authenticated;
 grant execute on function public.leaderboard(text)                        to authenticated;
 grant execute on function public.recap(text, int)                         to authenticated;

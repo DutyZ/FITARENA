@@ -98,7 +98,7 @@ describe('il punteggio non è modificabile dal client', () => {
   it('le regole si possono però leggere (serve all’anteprima dei punti)', async () => {
     const u = await mkUser(db)
     const rows = await asUser(db, u, 'select exercise from public.exercise_rules')
-    expect(rows).toHaveLength(4)
+    expect(rows).toHaveLength(6)
   })
 
   it('le funzioni interne non sono chiamabili dall’app', async () => {

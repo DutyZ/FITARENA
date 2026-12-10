@@ -120,13 +120,15 @@ src/
   auth/                 accesso e registrazione (context.ts, AuthProvider.tsx, validation.ts)
   game/                 chiamate al database (api.ts), calcoli puri (scoring.ts, workoutPayload.ts), tipi
   screens/              Home (serie/livello), Piano (scheda, calorie, pasti), Classifica (+ Podio, Recap, amici), Profilo
-  plan/                 calcoli del Piano senza React: body.ts (calorie, sgarri, tempi), workoutPlan.ts (scheda), api.ts
+  plan/                 calcoli del Piano senza React: body.ts (calorie, sgarri, tempi), catalog.ts (esercizi e varianti),
+                        workoutPlan.ts (scheda a blocchi di 2 settimane), api.ts
   meal/                 riduzione della foto prima dell'invio
   components/           ... + Podium, CelebrationOverlay (festa livello/badge), Confetti, Logo
 supabase/
   setup.sql             UNICO file da incollare in Supabase (schema + fitness + regole), generato
   schema.sql            tabelle, sicurezza (RLS) e funzioni del gioco
-  fitness.sql           dati privati: corpo, peso, pasti (solo tramite funzioni)
+  fitness.sql           dati privati: corpo, peso, pasti, preferiti, esporta/cancella i miei dati (solo tramite funzioni)
+  challenges.sql        sfide tra amici
   functions/            analyze-meal (foto → calorie con Gemini), parte testabile in _shared/
   game_rules.sql        regole di gioco generate da GAME.md
   tests/                test del database su un Postgres locale (PGlite) con lo schema reale
@@ -138,11 +140,17 @@ scripts/                generatore SQL da GAME.md
 Nella schermata **Piano** inserisci età, altezza, peso e **peso obiettivo** (più livello, giorni di allenamento, ritmo e
 quanti sgarri a settimana). L'app calcola:
 
-- la **scheda** della settimana (giorni, esercizi, serie e ripetizioni; il carico cresce ogni settimana per 4 settimane);
+- la **scheda** della settimana (giorni, esercizi, serie e ripetizioni). Scegli tu **quanti esercizi** per allenamento (3-6, anche se
+  sei all'inizio). **Ogni 2 settimane la scheda si rinnova da sola**: sale di fase (Basi → Costruzione → Intensità → Sfida → Élite)
+  e compaiono varianti più difficili (piegamenti larghi, diamante, a V, arciere; squat sumo, con pausa, bulgaro; plank laterale,
+  hollow hold, V-up, ponte a una gamba...). Le varianti dei piegamenti e degli squat la telecamera le conta come l'esercizio
+  base; le altre si fanno a occhio, con la spiegazione "Come si fa". Il catalogo è in `src/plan/catalog.ts`;
 - le **calorie al giorno** per arrivare all'obiettivo (formula di Mifflin-St Jeor, con limiti di sicurezza: mai sotto
   1200/1500 kcal, deficit mai oltre il 25%; sotto i 18 anni solo mantenimento);
-- il **tempo stimato** per arrivarci, **con gli sgarri**: confronta 0-4 sgarri a settimana e dice di quanto si allunga il
-  traguardo e quante calorie togliere negli altri giorni per non perdere tempo;
+- il **tempo stimato** per arrivarci, **con gli sgarri**: confronta 0-4 sgarri a settimana. Per **dimagrire** gli sgarri sono calorie
+  in più e allungano il traguardo (e dice quante calorie togliere negli altri giorni per non perdere tempo). Per **mettere massa**
+  NON lo accorciano (sono calorie grasse): vanno tenuti dentro il budget della settimana, e se li mangi in più l'app avvisa quando
+  il surplus supera quello utile per i muscoli (circa 0,35 kg a settimana);
 - il **registro del peso** con grafico verso l'obiettivo;
 - i **pasti**: fotografa il piatto e Gemini (Google, piano gratuito) stima cosa c'è e le calorie; confermi con "È questo che hai mangiato?" oppure
   correggi a parole (*"è risotto al formaggio"*) e ricalcola. Da attivare con [docs/FOTO-PASTI.md](docs/FOTO-PASTI.md).
@@ -150,6 +158,27 @@ quanti sgarri a settimana). L'app calcola:
 Sono dati di salute, quindi **privati** (nessun amico li vede) e le foto **non vengono salvate**. I calcoli sono in
 `src/plan/` (funzioni pure, con test); tutte le costanti (calorie per kg, minimi, ritmi) sono in `src/plan/body.ts`.
 Sono stime orientative, non consigli medici.
+
+## Altre funzioni
+
+- **Password dimenticata e cambio password**: dalla schermata di accesso ("Password dimenticata?") arriva un'email con il link;
+  dal Profilo si cambia anche da dentro. Perché il link funzioni, in Supabase → Authentication → URL Configuration serve il
+  **Site URL** giusto (vedi [docs/SUPABASE.md](docs/SUPABASE.md)).
+- **Voce durante l'allenamento**: dice il numero a ogni ripetizione valida, il motivo se è scartata e i secondi del plank
+  (sintesi vocale del telefono; si spegne col pulsante "Voce" sotto il video). Logica in `src/exercises/announce.ts`.
+- **Salvataggi anche senza rete**: se manca la connessione l'allenamento resta sul telefono e parte da solo quando torna.
+  Ogni salvataggio ha un codice, quindi se l'invio era già arrivato non viene contato due volte (`src/game/offlineQueue.ts`).
+- **Affondi e ponte glutei con la telecamera** (oltre a piegamenti, squat, addominali, plank): soglie in
+  `src/exercises/config.ts`, punti in [GAME.md](GAME.md). Nella scheda ci sono anche molte varianti senza conteggio.
+- **Sfide tra amici** (Classifica → Sfide): scegli esercizio (o "tutti", a punti), durata (3/7/14 giorni) e amici; vince chi fa
+  di più nel periodo. I punteggi derivano dagli allenamenti già verificati dal database.
+- **Pasti**: dopo la foto o a mano, "Di nuovo?" rimette in un tocco i pasti recenti e i preferiti (★); il grafico mostra le
+  calorie degli ultimi 7 giorni.
+- **I miei dati** (Profilo): si scaricano in un file e si può cancellare l'account con tutti i dati (si conferma scrivendo il
+  nome utente).
+- **Promemoria**: nella scheda, "Aggiungi al calendario" scarica un file `.ics` con un evento ripetuto nei giorni della scheda e un
+  avviso 15 minuti prima (funziona su Android e iPhone senza notifiche push, che richiederebbero un server dedicato). In Home una
+  scheda ricorda cosa c'è in programma oggi.
 
 ## Come vengono contati gli esercizi
 

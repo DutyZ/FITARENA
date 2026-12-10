@@ -2,8 +2,8 @@
 -- FitArena — INSTALLAZIONE COMPLETA DEL DATABASE (un solo file)
 --
 -- Come usarlo: Supabase → SQL Editor → New query → incolla TUTTO → Run.
--- Alla fine deve comparire una riga con: esercizi = 4, livelli = 10, badge = 16 (o più, se ne hai aggiunti).
--- Si può rieseguire senza danni. File GENERATO (schema.sql + fitness.sql + regole di GAME.md): non modificarlo a mano,
+-- Alla fine deve comparire una riga con: esercizi = 6, livelli = 10, badge = 17 (o più, se ne hai aggiunti).
+-- Si può rieseguire senza danni. File GENERATO (schema.sql + fitness.sql + challenges.sql + regole di GAME.md): non modificarlo a mano,
 -- rigeneralo con `npm run game:sql`.
 -- ════════════════════════════════════════════════════════════════════════════
 
@@ -31,13 +31,18 @@ create table if not exists public.game_settings (
 );
 
 create table if not exists public.exercise_rules (
-  exercise             text primary key check (exercise in ('pushup', 'squat', 'situp', 'plank')),
+  exercise             text primary key check (exercise ~ '^[a-z_]{2,30}$'),
   label                text not null,
   kind                 text not null check (kind in ('reps', 'hold')),
   points_per_valid_rep int  not null default 0 check (points_per_valid_rep >= 0),
   seconds_per_point    int  check (seconds_per_point is null or seconds_per_point > 0),
   check (kind <> 'hold' or seconds_per_point is not null)
 );
+
+-- Gli id degli esercizi non sono più un elenco fisso (così se ne aggiungono senza cambiare lo schema).
+-- Su un database già installato il vecchio vincolo va sostituito.
+alter table public.exercise_rules drop constraint if exists exercise_rules_exercise_check;
+alter table public.exercise_rules add constraint exercise_rules_exercise_check check (exercise ~ '^[a-z_]{2,30}$');
 
 create table if not exists public.levels (
   level      int  primary key check (level >= 1),
@@ -92,6 +97,9 @@ create table if not exists public.workouts (
   -- Giorno "di calendario" nel fuso dell'app (serve per le serie giornaliere)
   day           date not null
 );
+-- Codice scelto dall'app per ogni salvataggio: se la rete cade e l'app riprova, il database riconosce il doppione
+alter table public.workouts add column if not exists client_id uuid;
+create unique index if not exists workouts_client_id on public.workouts (user_id, client_id) where client_id is not null;
 create index if not exists workouts_user_time on public.workouts (user_id, created_at desc);
 create index if not exists workouts_time on public.workouts (created_at);
 
@@ -273,8 +281,11 @@ $$;
 
 -- L'UNICO modo per registrare un allenamento. I punti NON arrivano dall'app: li calcola questa
 -- funzione con le regole della tabella exercise_rules.
+-- Versione precedente (senza codice anti-doppione): la tolgo, altrimenti resterebbe come doppione della funzione
+drop function if exists public.submit_workout(text, int, int, int);
+
 create or replace function public.submit_workout(
-  p_exercise text, p_valid_reps int, p_rejected_reps int, p_seconds int
+  p_exercise text, p_valid_reps int, p_rejected_reps int, p_seconds int, p_client_id uuid default null
 ) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
@@ -290,6 +301,21 @@ declare
   streak record;
 begin
   if uid is null then raise exception 'not_authenticated'; end if;
+
+  -- Stesso salvataggio già arrivato (l'app ha riprovato dopo un problema di rete): non lo conto due volte
+  if p_client_id is not null then
+    select w.id, w.points into wid, pts from public.workouts w where w.user_id = uid and w.client_id = p_client_id;
+    if found then
+      select coalesce(sum(w.points), 0)::int into total_after from public.workouts w where w.user_id = uid;
+      select * into streak from public.calc_streak(uid);
+      return jsonb_build_object(
+        'workout_id', wid, 'points', pts, 'total_points', total_after,
+        'level', public.level_info(total_after), 'leveled_up', false, 'new_badges', '[]'::jsonb,
+        'streak', jsonb_build_object('current', streak.current_streak, 'longest', streak.longest_streak),
+        'duplicate', true
+      );
+    end if;
+  end if;
 
   select * into r from public.exercise_rules where exercise = p_exercise;
   if not found then raise exception 'unknown_exercise'; end if;
@@ -328,8 +354,8 @@ begin
   select coalesce(sum(w.points), 0)::int into total_before from public.workouts w where w.user_id = uid;
   level_before := (public.level_info(total_before) ->> 'level')::int;
 
-  insert into public.workouts (user_id, exercise, valid_reps, rejected_reps, seconds, points, day)
-  values (uid, p_exercise, p_valid_reps, p_rejected_reps, p_seconds, pts, public.today_local())
+  insert into public.workouts (user_id, exercise, valid_reps, rejected_reps, seconds, points, day, client_id)
+  values (uid, p_exercise, p_valid_reps, p_rejected_reps, p_seconds, pts, public.today_local(), p_client_id)
   returning id into wid;
 
   new_badges := public.award_badges(uid);
@@ -683,7 +709,7 @@ alter default privileges in schema public revoke all on tables from anon, authen
 
 grant execute on function public.username_available(text)                 to anon, authenticated;
 grant execute on function public.is_friend(uuid)                          to authenticated;
-grant execute on function public.submit_workout(text, int, int, int)      to authenticated;
+grant execute on function public.submit_workout(text, int, int, int, uuid) to authenticated;
 grant execute on function public.my_stats()                               to authenticated;
 grant execute on function public.leaderboard(text)                        to authenticated;
 grant execute on function public.recap(text, int)                         to authenticated;
@@ -728,6 +754,13 @@ create table if not exists public.body_profiles (
   updated_at           timestamptz not null default now()
 );
 
+-- Quanti esercizi in ogni allenamento (aggiunta in un secondo momento: si può rieseguire senza perdere dati)
+alter table public.body_profiles
+  add column if not exists exercises_per_session int not null default 4;
+alter table public.body_profiles drop constraint if exists body_profiles_exercises_per_session_check;
+alter table public.body_profiles
+  add constraint body_profiles_exercises_per_session_check check (exercises_per_session between 3 and 6);
+
 create table if not exists public.weight_log (
   user_id   uuid not null references public.profiles (id) on delete cascade,
   day       date not null,
@@ -752,6 +785,20 @@ create table if not exists public.meals (
 );
 create index if not exists meals_user_day on public.meals (user_id, day);
 
+-- Pasti preferiti: si rimettono in un tocco
+create table if not exists public.favorite_meals (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references public.profiles (id) on delete cascade,
+  name       text not null check (char_length(name) between 1 and 120),
+  kcal       int  not null check (kcal between 0 and 5000),
+  grams      int  check (grams is null or grams between 1 and 5000),
+  protein_g  int  check (protein_g is null or protein_g between 0 and 500),
+  carbs_g    int  check (carbs_g is null or carbs_g between 0 and 1000),
+  fat_g      int  check (fat_g is null or fat_g between 0 and 500),
+  created_at timestamptz not null default now()
+);
+create unique index if not exists favorite_meals_name on public.favorite_meals (user_id, lower(name));
+
 -- Ogni analisi di una foto costa soldi (chiamata all'IA): le contiamo per limitarle
 create table if not exists public.ai_requests (
   id         bigint generated always as identity primary key,
@@ -764,15 +811,19 @@ alter table public.body_profiles enable row level security;
 alter table public.weight_log    enable row level security;
 alter table public.meals         enable row level security;
 alter table public.ai_requests   enable row level security;
+alter table public.favorite_meals enable row level security;
 -- Nessuna policy e nessun permesso: l'app non tocca le tabelle, usa solo le funzioni
-revoke all on public.body_profiles, public.weight_log, public.meals, public.ai_requests from anon, authenticated;
+revoke all on public.body_profiles, public.weight_log, public.meals, public.ai_requests, public.favorite_meals from anon, authenticated;
 
 -- ───────────────────────── 2. Corpo e obiettivo ─────────────────────────
+
+-- Versione precedente (senza "esercizi per allenamento"): la tolgo, altrimenti resterebbe come doppione
+drop function if exists public.save_body_profile(text, int, numeric, numeric, numeric, text, text, int, text, int, int);
 
 create or replace function public.save_body_profile(
   p_sex text, p_age int, p_height_cm numeric, p_weight_kg numeric, p_target_kg numeric,
   p_activity text, p_level text, p_workout_days int, p_pace text,
-  p_cheat_meals int, p_cheat_extra_kcal int
+  p_cheat_meals int, p_cheat_extra_kcal int, p_exercises_per_session int default 4
 ) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
@@ -784,7 +835,7 @@ begin
 
   if p_sex is null or p_age is null or p_height_cm is null or p_weight_kg is null or p_target_kg is null
      or p_activity is null or p_level is null or p_workout_days is null or p_pace is null
-     or p_cheat_meals is null or p_cheat_extra_kcal is null
+     or p_cheat_meals is null or p_cheat_extra_kcal is null or p_exercises_per_session is null
      or p_sex not in ('male', 'female')
      or p_age not between 14 and 90
      or p_height_cm not between 120 and 230
@@ -795,7 +846,8 @@ begin
      or p_workout_days not between 1 and 6
      or p_pace not in ('gentle', 'normal', 'fast')
      or p_cheat_meals not between 0 and 7
-     or p_cheat_extra_kcal not between 100 and 2000 then
+     or p_cheat_extra_kcal not between 100 and 2000
+     or p_exercises_per_session not between 3 and 6 then
     raise exception 'invalid_profile';
   end if;
 
@@ -806,17 +858,18 @@ begin
 
   insert into public.body_profiles as b (
     user_id, sex, birth_year, height_cm, weight_kg, target_weight_kg, activity, level,
-    workout_days, pace, cheat_meals_per_week, cheat_extra_kcal, plan_started_at
+    workout_days, pace, cheat_meals_per_week, cheat_extra_kcal, exercises_per_session, plan_started_at
   ) values (
     uid, p_sex, this_year - p_age, p_height_cm, p_weight_kg, p_target_kg, p_activity, p_level,
-    p_workout_days, p_pace, p_cheat_meals, p_cheat_extra_kcal, today
+    p_workout_days, p_pace, p_cheat_meals, p_cheat_extra_kcal, p_exercises_per_session, today
   )
   on conflict (user_id) do update set
     sex = excluded.sex, birth_year = excluded.birth_year, height_cm = excluded.height_cm,
     weight_kg = excluded.weight_kg, target_weight_kg = excluded.target_weight_kg,
     activity = excluded.activity, level = excluded.level, workout_days = excluded.workout_days,
     pace = excluded.pace, cheat_meals_per_week = excluded.cheat_meals_per_week,
-    cheat_extra_kcal = excluded.cheat_extra_kcal, updated_at = now();
+    cheat_extra_kcal = excluded.cheat_extra_kcal, exercises_per_session = excluded.exercises_per_session,
+    updated_at = now();
 
   -- Il peso di oggi entra nello storico
   insert into public.weight_log (user_id, day, weight_kg) values (uid, today, p_weight_kg)
@@ -848,6 +901,7 @@ begin
     'pace', b.pace,
     'cheat_meals_per_week', b.cheat_meals_per_week,
     'cheat_extra_kcal', b.cheat_extra_kcal,
+    'exercises_per_session', b.exercises_per_session,
     'plan_started_at', b.plan_started_at
   );
 end
@@ -949,6 +1003,92 @@ begin
 end
 $$;
 
+-- I pasti mangiati di recente (uno per nome, l'ultimo): per rimetterli senza riscrivere nulla
+create or replace function public.recent_meals(p_limit int default 8) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare uid uuid := auth.uid();
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object('name', t.name, 'kcal', t.kcal, 'grams', t.grams,
+                                        'protein_g', t.protein_g, 'carbs_g', t.carbs_g, 'fat_g', t.fat_g) order by t.created_at desc)
+    from (
+      select * from (
+        select distinct on (lower(m.name)) m.name, m.kcal, m.grams, m.protein_g, m.carbs_g, m.fat_g, m.created_at
+        from public.meals m
+        where m.user_id = uid and m.day >= public.today_local() - 60
+        order by lower(m.name), m.created_at desc
+      ) d order by d.created_at desc limit greatest(1, least(coalesce(p_limit, 8), 30))
+    ) t
+  ), '[]'::jsonb);
+end
+$$;
+
+-- Calorie giorno per giorno degli ultimi N giorni (i giorni senza pasti valgono 0)
+create or replace function public.meals_week(p_days int default 7)
+returns table (day date, total_kcal int)
+language plpgsql stable security definer set search_path = public as $$
+declare
+  uid uuid := auth.uid();
+  n int := greatest(1, least(coalesce(p_days, 7), 60));
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  return query
+    select d::date, coalesce((select sum(m.kcal) from public.meals m where m.user_id = uid and m.day = d::date), 0)::int
+    from generate_series(public.today_local() - (n - 1), public.today_local(), interval '1 day') d
+    order by 1;
+end
+$$;
+
+create or replace function public.save_favorite_meal(
+  p_name text, p_kcal int, p_grams int, p_protein int, p_carbs int, p_fat int
+) returns void
+language plpgsql security definer set search_path = public as $$
+declare uid uuid := auth.uid();
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  if p_name is null or char_length(trim(p_name)) not between 1 and 120
+     or p_kcal is null or p_kcal not between 0 and 5000
+     or (p_grams is not null and p_grams not between 1 and 5000)
+     or (p_protein is not null and p_protein not between 0 and 500)
+     or (p_carbs is not null and p_carbs not between 0 and 1000)
+     or (p_fat is not null and p_fat not between 0 and 500) then
+    raise exception 'invalid_values';
+  end if;
+  if not exists (select 1 from public.favorite_meals f where f.user_id = uid and lower(f.name) = lower(trim(p_name)))
+     and (select count(*) from public.favorite_meals f where f.user_id = uid) >= 30 then
+    raise exception 'too_many_favorites';
+  end if;
+  insert into public.favorite_meals (user_id, name, kcal, grams, protein_g, carbs_g, fat_g)
+  values (uid, trim(p_name), p_kcal, p_grams, p_protein, p_carbs, p_fat)
+  on conflict (user_id, lower(name)) do update
+    set kcal = excluded.kcal, grams = excluded.grams, protein_g = excluded.protein_g,
+        carbs_g = excluded.carbs_g, fat_g = excluded.fat_g;
+end
+$$;
+
+create or replace function public.list_favorite_meals() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare uid uuid := auth.uid();
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object('id', f.id, 'name', f.name, 'kcal', f.kcal, 'grams', f.grams,
+                                        'protein_g', f.protein_g, 'carbs_g', f.carbs_g, 'fat_g', f.fat_g) order by lower(f.name))
+    from public.favorite_meals f where f.user_id = uid
+  ), '[]'::jsonb);
+end
+$$;
+
+create or replace function public.delete_favorite_meal(p_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare uid uuid := auth.uid();
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  delete from public.favorite_meals where id = p_id and user_id = uid;
+end
+$$;
+
 -- ───────────────────────── 4. Limite alle analisi con l'IA ─────────────────────────
 
 -- La chiama la funzione che analizza la foto, PRIMA di spendere: se hai superato il limite, errore.
@@ -967,21 +1107,239 @@ begin
 end
 $$;
 
--- ───────────────────────── 5. Permessi ─────────────────────────
+-- ───────────────────────── 5. I miei dati: esportare e cancellare ─────────────────────────
+
+-- Tutto quello che l'app sa di me, in un solo file (per scaricarlo).
+create or replace function public.export_my_data() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare uid uuid := auth.uid();
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  return jsonb_build_object(
+    'esportato_il', now(),
+    'profilo', (select to_jsonb(p) - 'id' from public.profiles p where p.id = uid),
+    'corpo', public.get_body_profile(),
+    'allenamenti', coalesce((select jsonb_agg(jsonb_build_object(
+        'esercizio', w.exercise, 'ripetizioni_valide', w.valid_reps, 'ripetizioni_scartate', w.rejected_reps,
+        'secondi', w.seconds, 'punti', w.points, 'data', w.created_at) order by w.created_at)
+      from public.workouts w where w.user_id = uid), '[]'::jsonb),
+    'peso', coalesce((select jsonb_agg(jsonb_build_object('giorno', l.day, 'kg', l.weight_kg) order by l.day)
+      from public.weight_log l where l.user_id = uid), '[]'::jsonb),
+    'pasti', coalesce((select jsonb_agg(jsonb_build_object(
+        'giorno', m.day, 'nome', m.name, 'kcal', m.kcal, 'grammi', m.grams, 'proteine_g', m.protein_g,
+        'carboidrati_g', m.carbs_g, 'grassi_g', m.fat_g, 'origine', m.source, 'ingredienti', m.items) order by m.created_at)
+      from public.meals m where m.user_id = uid), '[]'::jsonb),
+    'pasti_preferiti', coalesce((select jsonb_agg(jsonb_build_object('nome', f.name, 'kcal', f.kcal) order by lower(f.name))
+      from public.favorite_meals f where f.user_id = uid), '[]'::jsonb),
+    'badge', coalesce((select jsonb_agg(jsonb_build_object('badge', b.badge_code, 'ottenuto_il', b.awarded_at))
+      from public.user_badges b where b.user_id = uid), '[]'::jsonb),
+    'amici', coalesce((select jsonb_agg(p.username)
+      from public.profiles p where p.id in (select public.circle_of(uid)) and p.id <> uid), '[]'::jsonb)
+  );
+end
+$$;
+
+-- Cancella l'account e TUTTI i dati collegati (allenamenti, corpo, peso, pasti, amicizie, sfide).
+-- Per evitare errori serve scrivere il proprio nome utente. Non si può annullare.
+create or replace function public.delete_my_account(p_confirm text) returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  uid uuid := auth.uid();
+  uname text;
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  select username into uname from public.profiles where id = uid;
+  if uname is null or p_confirm is null or lower(trim(p_confirm)) <> lower(uname) then
+    raise exception 'confirmation_mismatch';
+  end if;
+  -- i profili, e a cascata tutto il resto, dipendono da auth.users
+  delete from auth.users where id = uid;
+end
+$$;
+
+-- ───────────────────────── 6. Permessi ─────────────────────────
 -- Le funzioni nuove nascono chiuse; riapro solo quelle che l'app deve chiamare.
 
 revoke execute on function
-  public.save_body_profile(text, int, numeric, numeric, numeric, text, text, int, text, int, int),
+  public.save_body_profile(text, int, numeric, numeric, numeric, text, text, int, text, int, int, int),
   public.get_body_profile(), public.log_weight(numeric), public.weight_history(int),
   public.add_meal(text, int, int, int, int, int, text, jsonb), public.list_meals(date),
-  public.delete_meal(uuid), public.consume_ai_quota()
+  public.delete_meal(uuid), public.consume_ai_quota(),
+  public.recent_meals(int), public.meals_week(int), public.save_favorite_meal(text, int, int, int, int, int),
+  public.list_favorite_meals(), public.delete_favorite_meal(uuid),
+  public.export_my_data(), public.delete_my_account(text)
 from public, anon, authenticated;
 
 grant execute on function
-  public.save_body_profile(text, int, numeric, numeric, numeric, text, text, int, text, int, int),
+  public.save_body_profile(text, int, numeric, numeric, numeric, text, text, int, text, int, int, int),
   public.get_body_profile(), public.log_weight(numeric), public.weight_history(int),
   public.add_meal(text, int, int, int, int, int, text, jsonb), public.list_meals(date),
-  public.delete_meal(uuid), public.consume_ai_quota()
+  public.delete_meal(uuid), public.consume_ai_quota(),
+  public.recent_meals(int), public.meals_week(int), public.save_favorite_meal(text, int, int, int, int, int),
+  public.list_favorite_meals(), public.delete_favorite_meal(uuid),
+  public.export_my_data(), public.delete_my_account(text)
+to authenticated;
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- FitArena — sfide tra amici
+--
+-- Di solito NON serve a mano: è già dentro supabase/setup.sql (il file unico). Si può rieseguire senza danni.
+--
+-- Una sfida: un esercizio (o "tutti", a punti), una durata, e un gruppo di amici invitati. Vince chi fa di più
+-- nel periodo: ripetizioni valide (esercizi a ripetizioni), secondi (plank) oppure punti (tutti gli esercizi).
+-- I punteggi si calcolano dagli allenamenti già salvati (che il database ha verificato): nessuno li scrive a mano.
+-- Come per il resto, le tabelle non si toccano direttamente: tutto passa da funzioni.
+-- ════════════════════════════════════════════════════════════════════════════
+
+create table if not exists public.challenges (
+  id         uuid primary key default gen_random_uuid(),
+  creator_id uuid not null references public.profiles (id) on delete cascade,
+  -- null = tutti gli esercizi (si contano i punti)
+  exercise   text references public.exercise_rules (exercise),
+  starts_at  timestamptz not null default now(),
+  ends_at    timestamptz not null,
+  created_at timestamptz not null default now(),
+  check (ends_at > starts_at)
+);
+create index if not exists challenges_creator on public.challenges (creator_id, created_at desc);
+
+create table if not exists public.challenge_members (
+  challenge_id uuid not null references public.challenges (id) on delete cascade,
+  user_id      uuid not null references public.profiles (id) on delete cascade,
+  status       text not null default 'invited' check (status in ('invited', 'accepted', 'declined')),
+  primary key (challenge_id, user_id)
+);
+create index if not exists challenge_members_user on public.challenge_members (user_id);
+
+alter table public.challenges        enable row level security;
+alter table public.challenge_members enable row level security;
+revoke all on public.challenges, public.challenge_members from anon, authenticated;
+
+-- Crea una sfida e invita degli amici (per nome utente). Solo i propri amici si possono invitare.
+create or replace function public.create_challenge(p_exercise text, p_days int, p_usernames text[])
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  uid uuid := auth.uid();
+  cid uuid;
+  invitee uuid;
+  uname text;
+  invited int := 0;
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  if p_days is null or p_days not between 1 and 30 then raise exception 'invalid_values'; end if;
+  if p_exercise is not null and not exists (select 1 from public.exercise_rules where exercise = p_exercise) then
+    raise exception 'unknown_exercise';
+  end if;
+  if p_usernames is null or coalesce(array_length(p_usernames, 1), 0) not between 1 and 10 then
+    raise exception 'invalid_values';
+  end if;
+  if (select count(*) from public.challenges c where c.creator_id = uid and c.ends_at > now())
+       >= public.setting_int('max_active_challenges', 5) then
+    raise exception 'too_many_challenges';
+  end if;
+
+  insert into public.challenges (creator_id, exercise, ends_at)
+  values (uid, p_exercise, now() + make_interval(days => p_days))
+  returning id into cid;
+  insert into public.challenge_members (challenge_id, user_id, status) values (cid, uid, 'accepted');
+
+  foreach uname in array p_usernames loop
+    select p.id into invitee from public.profiles p
+    where lower(p.username) = lower(trim(uname)) and p.id in (select public.circle_of(uid)) and p.id <> uid;
+    if invitee is null then raise exception 'not_a_friend'; end if;
+    insert into public.challenge_members (challenge_id, user_id) values (cid, invitee) on conflict do nothing;
+    invited := invited + 1;
+  end loop;
+
+  return jsonb_build_object('id', cid, 'invited', invited);
+end
+$$;
+
+-- Le mie sfide (in corso, in attesa di risposta, e finite da meno di 7 giorni) con la classifica di ciascuna.
+create or replace function public.list_challenges() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare uid uuid := auth.uid();
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  return coalesce((
+    select jsonb_agg(item order by (item ->> 'ends_at') desc)
+    from (
+      select jsonb_build_object(
+        'id', c.id,
+        'exercise', c.exercise,
+        'label', coalesce(r.label, 'Tutti gli esercizi'),
+        'metric', case when c.exercise is null then 'points' when r.kind = 'hold' then 'seconds' else 'valid_reps' end,
+        'starts_at', c.starts_at,
+        'ends_at', c.ends_at,
+        'finished', c.ends_at <= now(),
+        'creator', cp.username,
+        'is_creator', c.creator_id = uid,
+        'my_status', me.status,
+        'members', (
+          select coalesce(jsonb_agg(jsonb_build_object(
+                   'user_id', x.user_id, 'username', x.username, 'display_name', x.display_name,
+                   'status', x.status, 'score', x.score) order by x.score desc, x.username), '[]'::jsonb)
+          from (
+            select m.user_id, p.username, p.display_name, m.status,
+                   case when m.status = 'accepted' then (
+                     select coalesce(sum(case when c.exercise is null then w.points
+                                              when r.kind = 'hold' then w.seconds
+                                              else w.valid_reps end), 0)::int
+                     from public.workouts w
+                     where w.user_id = m.user_id and w.created_at >= c.starts_at and w.created_at < c.ends_at
+                       and (c.exercise is null or w.exercise = c.exercise)
+                   ) else 0 end as score
+            from public.challenge_members m join public.profiles p on p.id = m.user_id
+            where m.challenge_id = c.id and m.status <> 'declined'
+          ) x
+        )
+      ) as item
+      from public.challenges c
+      join public.challenge_members me on me.challenge_id = c.id and me.user_id = uid and me.status <> 'declined'
+      join public.profiles cp on cp.id = c.creator_id
+      left join public.exercise_rules r on r.exercise = c.exercise
+      -- inviti mai accettati: spariscono quando la sfida finisce; quelle a cui partecipo restano 7 giorni
+      where c.ends_at > now() - interval '7 days' and (me.status = 'accepted' or c.ends_at > now())
+    ) t
+  ), '[]'::jsonb);
+end
+$$;
+
+create or replace function public.respond_challenge(p_id uuid, p_accept boolean) returns void
+language plpgsql security definer set search_path = public as $$
+declare uid uuid := auth.uid();
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  update public.challenge_members m
+     set status = case when p_accept then 'accepted' else 'declined' end
+   where m.challenge_id = p_id and m.user_id = uid and m.status = 'invited'
+     and exists (select 1 from public.challenges c where c.id = p_id and c.ends_at > now());
+end
+$$;
+
+-- Esce da una sfida; chi l'ha creata la annulla per tutti.
+create or replace function public.leave_challenge(p_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare uid uuid := auth.uid();
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  if exists (select 1 from public.challenges c where c.id = p_id and c.creator_id = uid) then
+    delete from public.challenges where id = p_id;
+  else
+    delete from public.challenge_members where challenge_id = p_id and user_id = uid;
+  end if;
+end
+$$;
+
+revoke execute on function
+  public.create_challenge(text, int, text[]), public.list_challenges(),
+  public.respond_challenge(uuid, boolean), public.leave_challenge(uuid)
+from public, anon, authenticated;
+
+grant execute on function
+  public.create_challenge(text, int, text[]), public.list_challenges(),
+  public.respond_challenge(uuid, boolean), public.leave_challenge(uuid)
 to authenticated;
 
 -- ════════════════════════════════════════════════════════════════════
@@ -993,7 +1351,9 @@ insert into public.exercise_rules (exercise, label, kind, points_per_valid_rep, 
   ('pushup', 'Piegamenti', 'reps', 1, null),
   ('squat', 'Squat', 'reps', 1, null),
   ('situp', 'Addominali', 'reps', 1, null),
-  ('plank', 'Plank', 'hold', 0, 5)
+  ('plank', 'Plank', 'hold', 0, 5),
+  ('lunge', 'Affondi', 'reps', 1, null),
+  ('bridge', 'Ponte glutei', 'reps', 1, null)
 on conflict (exercise) do update set label = excluded.label, kind = excluded.kind,
   points_per_valid_rep = excluded.points_per_valid_rep, seconds_per_point = excluded.seconds_per_point;
 
@@ -1025,8 +1385,9 @@ insert into public.badges (code, name, description, icon, metric, threshold, sor
   ('streak_30', 'Mese di fuoco', 'Ti alleni 30 giorni consecutivi', '🌋', 'streak', 30, 12),
   ('clean_10', 'Pulito', '10 ripetizioni valide senza nemmeno uno scarto', '✨', 'clean_reps', 10, 13),
   ('clean_25', 'Impeccabile', '25 ripetizioni valide senza nemmeno uno scarto', '💎', 'clean_reps', 25, 14),
-  ('all_rounder', 'Completo', 'Hai provato tutti e 4 gli esercizi', '🧩', 'exercises', 4, 15),
-  ('points_1000', 'Mille punti', 'Hai raggiunto 1000 punti', '⭐', 'points', 1000, 16)
+  ('all_rounder', 'Completo', 'Hai provato 4 esercizi diversi', '🧩', 'exercises', 4, 15),
+  ('all_rounder_6', 'Atleta completo', 'Hai provato tutti e 6 gli esercizi', '🏵️', 'exercises', 6, 16),
+  ('points_1000', 'Mille punti', 'Hai raggiunto 1000 punti', '⭐', 'points', 1000, 17)
 on conflict (code) do update set name = excluded.name, description = excluded.description, icon = excluded.icon,
   metric = excluded.metric, threshold = excluded.threshold, sort = excluded.sort;
 

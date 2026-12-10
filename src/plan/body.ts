@@ -18,6 +18,8 @@ export interface BodyProfile {
   level: FitnessLevel
   /** Giorni di allenamento a settimana. */
   workoutDays: number
+  /** Quanti esercizi in ogni allenamento (anche chi comincia può sceglierne di più). */
+  exercisesPerSession: number
   pace: Pace
   /** Pasti "fuori dieta" a settimana. */
   cheatMealsPerWeek: number
@@ -40,21 +42,28 @@ export const ACTIVITY_FACTOR: Record<Activity, number> = {
 /** Chili a settimana: perdere è più lento e prudente che prendere massa. */
 export const PACE_KG_WEEK: Record<'lose' | 'gain', Record<Pace, number>> = {
   lose: { gentle: 0.25, normal: 0.5, fast: 0.75 },
-  gain: { gentle: 0.15, normal: 0.25, fast: 0.4 },
+  gain: { gentle: 0.15, normal: 0.25, fast: 0.35 },
 }
+
+/**
+ * Massa "pulita": oltre circa 0,35 kg a settimana in più, il surplus finisce soprattutto in grasso.
+ * Serve a giudicare gli sgarri di chi vuole mettere muscoli.
+ */
+export const LEAN_GAIN_MAX_KG_WEEK = 0.35
 
 /** Sotto queste calorie al giorno non si scende mai. */
 export const MIN_KCAL: Record<Sex, number> = { male: 1500, female: 1200 }
 /** Il deficit non supera il 25% del fabbisogno né questo valore. */
 export const MAX_DEFICIT_KCAL = 1000
 export const MAX_DEFICIT_SHARE = 0.25
-export const MAX_SURPLUS_KCAL = 500
+export const MAX_SURPLUS_KCAL = 400
 
 export const LIMITS = {
   age: { min: 14, max: 90 },
   heightCm: { min: 120, max: 230 },
   weightKg: { min: 35, max: 250 },
   workoutDays: { min: 1, max: 6 },
+  exercisesPerSession: { min: 3, max: 6 },
   cheatMeals: { min: 0, max: 7 },
   cheatExtraKcal: { min: 100, max: 2000 },
   /** Sotto questo indice di massa corporea non si imposta un obiettivo. */
@@ -85,6 +94,9 @@ export function validateBodyProfile(p: BodyProfile): ProfileErrors {
   if (!inRange(p.targetWeightKg, LIMITS.weightKg)) e.targetWeightKg = `Obiettivo tra ${LIMITS.weightKg.min} e ${LIMITS.weightKg.max} kg.`
   if (!Number.isInteger(p.workoutDays) || !inRange(p.workoutDays, LIMITS.workoutDays)) {
     e.workoutDays = `Da ${LIMITS.workoutDays.min} a ${LIMITS.workoutDays.max} giorni a settimana.`
+  }
+  if (!Number.isInteger(p.exercisesPerSession) || !inRange(p.exercisesPerSession, LIMITS.exercisesPerSession)) {
+    e.exercisesPerSession = `Da ${LIMITS.exercisesPerSession.min} a ${LIMITS.exercisesPerSession.max} esercizi.`
   }
   if (!Number.isInteger(p.cheatMealsPerWeek) || !inRange(p.cheatMealsPerWeek, LIMITS.cheatMeals)) {
     e.cheatMealsPerWeek = `Da ${LIMITS.cheatMeals.min} a ${LIMITS.cheatMeals.max} a settimana.`
@@ -135,6 +147,12 @@ export interface CheatScenario {
   meals: number
   /** null = con questa dieta non si arriva all'obiettivo. */
   eta: Eta | null
+  /** Calorie dei giorni "normali" per restare sul ritmo con questi sgarri. */
+  normalDayKcal: number
+  /** false se per restare sul ritmo si scenderebbe troppo (minimo di sicurezza; per la massa: sotto il mantenimento). */
+  feasible: boolean
+  /** Surplus (o deficit se negativo) della settimana se gli sgarri si mangiano IN PIÙ, in kcal. */
+  weeklyBalanceIfExtra: number
 }
 
 export interface NutritionPlan {
@@ -149,8 +167,18 @@ export interface NutritionPlan {
   kgPerWeek: number
   /** Budget della settimana: calorie giornaliere × 7. */
   weeklyKcal: number
-  /** Tempo all'obiettivo se si seguono gli sgarri impostati. */
+  /**
+   * Tempo all'obiettivo con gli sgarri impostati.
+   * Dimagrire: gli sgarri sono calorie in più, quindi allungano i tempi.
+   * Massa: gli sgarri NON accorciano i tempi (sono calorie grasse): vanno "spesi" dentro il budget settimanale.
+   */
   eta: Eta | null
+  /** 'extra' = gli sgarri si sommano alle calorie del piano; 'budgeted' = rientrano nel budget (massa). */
+  cheatsMode: 'extra' | 'budgeted'
+  /** Massa: limite di surplus settimanale oltre il quale l'eccesso diventa soprattutto grasso, in kcal. */
+  leanSurplusCapWeek: number | null
+  /** Massa: gli sgarri impostati, mangiati in più, superano il limite? */
+  cheatsOverLeanCap: boolean
   /** Tempo all'obiettivo senza sgarri. */
   etaNoCheats: Eta | null
   /** Quante calorie al giorno servono per non allungare i tempi nonostante gli sgarri. */
@@ -212,24 +240,42 @@ export function computeNutrition(p: BodyProfile): NutritionPlan {
   }
 
   const dailyKcal = Math.round(maintenance + delta)
-  const eta = weeksToGoal(p, dailyKcal, p.cheatMealsPerWeek)
   const etaNoCheats = weeksToGoal(p, dailyKcal, 0)
+  const floor = MIN_KCAL[p.sex]
+  const leanCap = direction === 'gain' ? LEAN_GAIN_MAX_KG_WEEK * KCAL_PER_KG : null
+  const cheatsMode: NutritionPlan['cheatsMode'] = direction === 'gain' ? 'budgeted' : 'extra'
+
+  /** Per ogni numero di sgarri: tempo, calorie dei giorni normali e se il piano regge. */
+  const scenario = (meals: number): CheatScenario => {
+    const extraPerDay = (meals * p.cheatExtraKcal) / 7
+    const ideal = dailyKcal - extraPerDay
+    return {
+      meals,
+      // Massa: gli sgarri non accorciano i tempi (sono calorie grasse): si "spendono" dentro il budget
+      eta: direction === 'gain' ? etaNoCheats : weeksToGoal(p, dailyKcal, meals),
+      normalDayKcal: Math.round(direction === 'gain' ? ideal : Math.max(ideal, floor)),
+      // Massa: i giorni normali non devono scendere sotto il mantenimento, o il surplus sparisce
+      feasible: direction === 'gain' ? ideal >= maintenance : ideal >= floor,
+      weeklyBalanceIfExtra: Math.round(7 * (dailyKcal - maintenance) + meals * p.cheatExtraKcal),
+    }
+  }
+  const scenarios = [0, 1, 2, 3, 4].map(scenario)
+  const mine = scenario(p.cheatMealsPerWeek)
+  const eta = mine.eta
+  const cheatsOverLeanCap = leanCap !== null && p.cheatMealsPerWeek > 0 && mine.weeklyBalanceIfExtra > leanCap
 
   if (direction !== 'maintain' && !etaNoCheats) {
     warnings.push('Con questo ritmo non arrivi all’obiettivo: prova ad alzare il ritmo o a cambiare obiettivo.')
-  } else if (direction !== 'maintain' && !eta) {
+  } else if (direction === 'lose' && !eta) {
     warnings.push('Con questi sgarri non arrivi all’obiettivo: riducili o compensa con meno calorie negli altri giorni.')
   }
+  if (direction === 'gain' && p.cheatMealsPerWeek > 0) {
+    if (cheatsOverLeanCap) {
+      warnings.push('Se mangi gli sgarri IN PIÙ delle calorie del piano, il surplus supera quello utile per i muscoli: l’eccesso diventa soprattutto grasso. Conta lo sgarro dentro il budget della settimana.')
+    }
+    if (!mine.feasible) warnings.push('Con tanti sgarri i giorni normali scenderebbero sotto il mantenimento: per mettere massa riduci gli sgarri.')
+  }
   if (eta && eta.weeks > 104) warnings.push('Ci vuole più di un anno e mezzo: un obiettivo più vicino aiuta a restare motivati.')
-
-  // Compensazione: ripartisco le calorie degli sgarri su tutti i giorni
-  const extraPerDay = (p.cheatMealsPerWeek * p.cheatExtraKcal) / 7
-  const idealCompensated = dailyKcal - extraPerDay
-  const floor = MIN_KCAL[p.sex]
-  const compensationPossible = direction !== 'lose' || idealCompensated >= floor
-  const compensatedKcal = Math.round(direction === 'lose' ? Math.max(idealCompensated, floor) : dailyKcal)
-
-  const scenarios: CheatScenario[] = [0, 1, 2, 3, 4].map((meals) => ({ meals, eta: weeksToGoal(p, dailyKcal, meals) }))
 
   return {
     direction,
@@ -240,9 +286,12 @@ export function computeNutrition(p: BodyProfile): NutritionPlan {
     kgPerWeek: Math.abs(delta * 7) / KCAL_PER_KG,
     weeklyKcal: dailyKcal * 7,
     eta,
+    cheatsMode,
+    leanSurplusCapWeek: leanCap === null ? null : Math.round(leanCap),
+    cheatsOverLeanCap,
     etaNoCheats,
-    compensatedKcal,
-    compensationPossible,
+    compensatedKcal: mine.normalDayKcal,
+    compensationPossible: mine.feasible,
     scenarios,
     warnings,
   }

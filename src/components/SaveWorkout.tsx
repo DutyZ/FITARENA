@@ -1,13 +1,15 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useAuth } from '../auth/context.ts'
 import { EXERCISES, type ExerciseId, type ExerciseState } from '../exercises/index.ts'
 import { fetchExerciseRules, GameApiError, submitWorkout } from '../game/api.ts'
 import { celebrationsFor } from '../game/celebrations.ts'
+import { enqueue } from '../game/offlineQueue.ts'
 import { computePoints, describeRule } from '../game/scoring.ts'
 import type { SubmitResult } from '../game/types.ts'
 import { useAsync } from '../game/useAsync.ts'
 import { toWorkoutPayload } from '../game/workoutPayload.ts'
 import CelebrationOverlay from './CelebrationOverlay.tsx'
+import { QUEUE_CHANGED } from './PendingSync.tsx'
 
 interface Props {
   exerciseId: ExerciseId
@@ -27,6 +29,10 @@ export default function SaveWorkout({ exerciseId, state, getDurationSec, onSaved
   const [result, setResult] = useState<SubmitResult | null>(null)
   // quante feste (livello, badge) ho già mostrato per questo salvataggio
   const [seen, setSeen] = useState(0)
+  // salvato sul telefono perché non c'era rete
+  const [queued, setQueued] = useState(false)
+  // lo stesso allenamento riprovato più volte ha sempre lo stesso codice: il database non lo conta due volte
+  const attempt = useRef<{ key: string; id: string } | null>(null)
 
   const rules = useAsync(() => (user ? fetchExerciseRules() : Promise.resolve([])), [user?.id])
   const rule = rules.data?.find((r) => r.exercise === exerciseId) ?? null
@@ -38,14 +44,31 @@ export default function SaveWorkout({ exerciseId, state, getDurationSec, onSaved
     if (!payload || saving) return
     setSaving(true)
     setError(null)
+    const key = JSON.stringify([exerciseId, payload])
+    if (attempt.current?.key !== key) attempt.current = { key, id: crypto.randomUUID() }
+    const clientId = attempt.current.id
     try {
-      const r = await submitWorkout(exerciseId, payload.validReps, payload.rejectedReps, payload.seconds)
+      const r = await submitWorkout(exerciseId, payload.validReps, payload.rejectedReps, payload.seconds, clientId)
+      attempt.current = null
       setResult(r)
       setSeen(0)
       onSaved()
       if (celebrationsFor(r).length > 0) navigator.vibrate?.([60, 40, 60, 40, 140])
     } catch (e) {
-      setError(e instanceof GameApiError ? e.message : 'Salvataggio non riuscito. Riprova.')
+      if (e instanceof GameApiError && e.code === 'network') {
+        // Senza rete: lo tengo sul telefono e lo invio appena si torna online
+        const stored = enqueue({ clientId, exercise: exerciseId, ...payload, queuedAt: Date.now() })
+        if (stored) {
+          attempt.current = null
+          setQueued(true)
+          onSaved()
+          window.dispatchEvent(new Event(QUEUE_CHANGED))
+        } else {
+          setError('Sei offline e ci sono troppi allenamenti in attesa: aspetta di tornare online.')
+        }
+      } else {
+        setError(e instanceof GameApiError ? e.message : 'Salvataggio non riuscito. Riprova.')
+      }
     } finally {
       setSaving(false)
     }
@@ -60,6 +83,18 @@ export default function SaveWorkout({ exerciseId, state, getDurationSec, onSaved
         )}
         <SavedCard result={result} onClose={() => setResult(null)} />
       </>
+    )
+  }
+  if (queued && !payload) {
+    return (
+      <section className="saved" role="status" aria-label="Allenamento in attesa">
+        <p className="saved__line">
+          <strong>Allenamento salvato sul telefono.</strong> Non c’è connessione: lo invio da solo appena torna la rete.
+        </p>
+        <button type="button" className="btn btn--ghost" onClick={() => setQueued(false)}>
+          Ok
+        </button>
+      </section>
     )
   }
   if (!payload) return null

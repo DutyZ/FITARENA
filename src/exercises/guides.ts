@@ -47,6 +47,28 @@ export const GUIDES: Record<ExerciseId, Guide> = {
     ],
     tips: ['Per un crunch il busto sale meno: la soglia si regola in config.ts.', 'Non lasciare i piedi fuori dall’inquadratura.'],
   },
+  lunge: {
+    view: 'Di fronte',
+    rows: [
+      { label: 'Posizione', text: 'Di fronte alla telecamera (va bene anche di fianco): si vede il ginocchio che si piega.' },
+      { label: 'Distanza', text: 'Circa 2,5-3 m: devi entrare dalla testa ai piedi, anche quando scendi.' },
+      { label: 'Altezza e angolo', text: 'Telefono all’altezza della vita o del petto (circa 1 m), dritto e non inclinato.' },
+      { label: 'Orientamento', text: 'In verticale.' },
+      { label: 'Inquadratura', text: 'Parti in piedi a gambe tese. Fai un passo (avanti o indietro) e scendi finché il ginocchio davanti è a circa 90°.' },
+    ],
+    tips: ['Ogni discesa vale una ripetizione, con qualunque gamba: alternale.', 'Il busto resta dritto; se il ginocchio non scende abbastanza la ripetizione viene scartata.'],
+  },
+  bridge: {
+    view: 'Di fianco',
+    rows: [
+      { label: 'Posizione', text: 'Sdraiato di fianco alla telecamera (di profilo), a pancia in su su un tappetino.' },
+      { label: 'Distanza', text: 'Circa 2 m: devi entrare per intero, dalla testa ai piedi.' },
+      { label: 'Altezza e angolo', text: 'Telefono a terra o su un rialzo basso (30-40 cm), dritto e non inclinato.' },
+      { label: 'Orientamento', text: 'In orizzontale.' },
+      { label: 'Inquadratura', text: 'Ginocchia piegate, piedi a terra. Solleva il bacino fino ad avere spalle, anche e ginocchia in linea retta, poi scendi.' },
+    ],
+    tips: ['Stringi i glutei in alto e fermati un attimo: il bacino deve salire abbastanza per essere valida.', 'Non lasciare i piedi fuori dall’inquadratura.'],
+  },
   plank: {
     view: 'Di fianco',
     rows: [

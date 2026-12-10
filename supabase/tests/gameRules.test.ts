@@ -10,9 +10,9 @@ const gameMd = readFileSync(join(root, 'GAME.md'), 'utf8')
 describe('GAME.md → regole', () => {
   const rules = parseGameRules(gameMd)
 
-  it('legge le 4 regole di punteggio: 1 punto per ripetizione, plank 1 punto ogni 5 s', () => {
-    expect(rules.exercises.map((e) => e.id)).toEqual(['pushup', 'squat', 'situp', 'plank'])
-    for (const id of ['pushup', 'squat', 'situp']) {
+  it('legge le 6 regole di punteggio: 1 punto per ripetizione, plank 1 punto ogni 5 s', () => {
+    expect(rules.exercises.map((e) => e.id)).toEqual(['pushup', 'squat', 'situp', 'plank', 'lunge', 'bridge'])
+    for (const id of ['pushup', 'squat', 'situp', 'lunge', 'bridge']) {
       expect(rules.exercises.find((e) => e.id === id)).toMatchObject({ kind: 'reps', pointsPerValidRep: 1, secondsPerPoint: null })
     }
     expect(rules.exercises.find((e) => e.id === 'plank')).toMatchObject({ kind: 'hold', secondsPerPoint: 5 })

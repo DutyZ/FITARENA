@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useAuth } from './auth/context.ts'
 import BottomNav, { type TabId } from './components/BottomNav.tsx'
+import PendingSync from './components/PendingSync.tsx'
 import Allenamento from './screens/Allenamento.tsx'
 import AuthScreen from './screens/AuthScreen.tsx'
 import Classifica, { type ClassificaView } from './screens/Classifica.tsx'
@@ -8,10 +9,11 @@ import Home from './screens/Home.tsx'
 import Piano from './screens/Piano.tsx'
 import type { ExerciseId } from './exercises/index.ts'
 import Profilo from './screens/Profilo.tsx'
+import RecoveryScreen from './screens/RecoveryScreen.tsx'
 import SetupScreen from './screens/SetupScreen.tsx'
 
 export default function App() {
-  const { status } = useAuth()
+  const { status, recovering } = useAuth()
   const [tab, setTab] = useState<TabId>('home')
   const [exercise, setExercise] = useState<ExerciseId>('pushup')
   const [classificaView, setClassificaView] = useState<ClassificaView>('board')
@@ -30,13 +32,16 @@ export default function App() {
   }
   if (status === 'unconfigured' && !guest) return <SetupScreen onGuest={() => setGuest(true)} />
   if (status === 'signed-out') return <AuthScreen />
+  if (recovering) return <RecoveryScreen />
 
   return (
     <div className="app">
+      <PendingSync />
       <main className="app__content">
         {tab === 'home' && (
           <Home
             onTrain={() => setTab('allenamento')}
+            onOpenPlan={() => setTab('piano')}
             onOpenRecap={() => {
               setClassificaView('recap')
               setTab('classifica')

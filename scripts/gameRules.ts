@@ -33,7 +33,7 @@ export interface GameRules {
   settings: SettingRule[]
 }
 
-const EXERCISE_IDS = ['pushup', 'squat', 'situp', 'plank']
+const EXERCISE_IDS = ['pushup', 'squat', 'situp', 'plank', 'lunge', 'bridge']
 const BADGE_METRICS = ['workouts', 'valid_reps', 'points', 'plank_seconds', 'streak', 'clean_reps', 'exercises']
 const INT_SETTINGS = ['streak_min_points', 'max_reps_per_workout', 'max_workout_seconds', 'max_plank_seconds', 'max_workouts_per_hour']
 
@@ -188,7 +188,7 @@ export function rulesToSql(r: GameRules): string {
  * UN SOLO file da incollare nell'SQL Editor di Supabase: schema + sicurezza + funzioni + dati personali (corpo, pasti) + regole di gioco.
  * Niente begin/commit (l'editor esegue già tutto insieme) e, in fondo, una riga di controllo con i conteggi.
  */
-export function buildSetupSql(schemaSql: string, fitnessSql: string, rulesSql: string): string {
+export function buildSetupSql(schemaSql: string, extraSqls: readonly string[], rulesSql: string): string {
   const rules = rulesSql
     .replace(/^begin;\r?\n/m, '')
     .replace(/^commit;\r?\n?/m, '')
@@ -198,15 +198,14 @@ export function buildSetupSql(schemaSql: string, fitnessSql: string, rulesSql: s
     '-- FitArena — INSTALLAZIONE COMPLETA DEL DATABASE (un solo file)',
     '--',
     '-- Come usarlo: Supabase → SQL Editor → New query → incolla TUTTO → Run.',
-    '-- Alla fine deve comparire una riga con: esercizi = 4, livelli = 10, badge = 16 (o più, se ne hai aggiunti).',
-    '-- Si può rieseguire senza danni. File GENERATO (schema.sql + fitness.sql + regole di GAME.md): non modificarlo a mano,',
+    '-- Alla fine deve comparire una riga con: esercizi = 6, livelli = 10, badge = 17 (o più, se ne hai aggiunti).',
+    '-- Si può rieseguire senza danni. File GENERATO (schema.sql + fitness.sql + challenges.sql + regole di GAME.md): non modificarlo a mano,',
     '-- rigeneralo con `npm run game:sql`.',
     '-- ════════════════════════════════════════════════════════════════════════════',
     '',
     schemaSql.trim(),
     '',
-    fitnessSql.trim(),
-    '',
+    ...extraSqls.flatMap((sql) => [sql.trim(), '']),
     rules,
     '',
     '-- ───────────── Controllo finale ─────────────',

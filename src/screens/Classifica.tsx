@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useAuth } from '../auth/context.ts'
+import ChallengesView from '../components/ChallengesView.tsx'
 import FriendsPanel from '../components/FriendsPanel.tsx'
 import Loadable from '../components/Loadable.tsx'
 import NeedsAccount from '../components/NeedsAccount.tsx'
@@ -10,11 +11,12 @@ import { medal, plural } from '../game/scoring.ts'
 import type { LeaderRow, Period } from '../game/types.ts'
 import { useAsync } from '../game/useAsync.ts'
 
-export type ClassificaView = 'board' | 'podium' | 'recap'
+export type ClassificaView = 'board' | 'podium' | 'recap' | 'sfide'
 
 const VIEWS: { id: ClassificaView; label: string }[] = [
   { id: 'board', label: 'Classifica' },
   { id: 'podium', label: 'Podio' },
+  { id: 'sfide', label: 'Sfide' },
   { id: 'recap', label: 'Recap' },
 ]
 
@@ -45,6 +47,7 @@ export default function Classifica({ view, onViewChange }: Props) {
         </div>
         {view === 'board' && <Board userId={user.id} />}
         {view === 'podium' && <PodiumView userId={user.id} />}
+        {view === 'sfide' && <ChallengesView userId={user.id} />}
         {view === 'recap' && <RecapView userId={user.id} />}
       </div>
     </section>

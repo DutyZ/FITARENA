@@ -26,6 +26,18 @@ export const SKELETONS: Record<string, SkeletonPlan> = {
     chains: [['shoulder', 'hip', 'ankle']],
     dots: ['shoulder', 'hip'],
   },
+  // di fronte o di fianco: le gambe (il ginocchio più piegato è quello che conta)
+  lunge: {
+    sides: 'both',
+    chains: [['hip', 'knee', 'ankle']],
+    dots: ['knee'],
+  },
+  // di profilo, sdraiato: spalla-anca-ginocchio (angolo dell'anca)
+  bridge: {
+    sides: 'best',
+    chains: [['shoulder', 'hip', 'knee']],
+    dots: ['hip'],
+  },
   // di profilo: solo la linea del corpo
   plank: {
     sides: 'best',

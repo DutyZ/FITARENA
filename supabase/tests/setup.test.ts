@@ -10,7 +10,7 @@ const read = (f: string) => readFileSync(join(root, f), 'utf8')
 
 describe('supabase/setup.sql — il file unico da incollare in Supabase', () => {
   it('è aggiornato rispetto a schema.sql, fitness.sql e GAME.md (altrimenti: npm run game:sql)', () => {
-    const expected = buildSetupSql(read('supabase/schema.sql'), read('supabase/fitness.sql'), rulesToSql(parseGameRules(read('GAME.md'))))
+    const expected = buildSetupSql(read('supabase/schema.sql'), [read('supabase/fitness.sql'), read('supabase/challenges.sql')], rulesToSql(parseGameRules(read('GAME.md'))))
     expect(read('supabase/setup.sql')).toBe(expected)
   })
 
@@ -21,7 +21,7 @@ describe('supabase/setup.sql — il file unico da incollare in Supabase', () => 
   it('su un database VUOTO installa tutto e restituisce la riga di controllo', async () => {
     const { db, lastResult } = await createDbFromSetup()
     try {
-      expect(lastResult).toMatchObject({ esercizi: 4, livelli: 10, badge: 16, impostazioni: 6, esito: "tutto pronto: ora puoi usare l'app" })
+      expect(lastResult).toMatchObject({ esercizi: 6, livelli: 10, badge: 17, impostazioni: 6, esito: "tutto pronto: ora puoi usare l'app" })
     } finally {
       await db.close()
     }
@@ -31,7 +31,7 @@ describe('supabase/setup.sql — il file unico da incollare in Supabase', () => 
     const { db } = await createDbFromSetup()
     try {
       const again = await db.exec(read('supabase/setup.sql'))
-      expect(again[again.length - 1].rows[0]).toMatchObject({ esercizi: 4, livelli: 10, badge: 16 })
+      expect(again[again.length - 1].rows[0]).toMatchObject({ esercizi: 6, livelli: 10, badge: 17 })
     } finally {
       await db.close()
     }
@@ -42,7 +42,7 @@ describe('supabase/setup.sql — il file unico da incollare in Supabase', () => 
     try {
       const u = await mkUser(db, 'dati_veri')
       await submit(db, u, 'pushup', 10, 0, 30)
-      await rpc(db, u, 'save_body_profile', 'female', 28, 168, 70, 62, 'light', 'beginner', 3, 'normal', 1, 600)
+      await rpc(db, u, 'save_body_profile', 'female', 28, 168, 70, 62, 'light', 'beginner', 3, 'normal', 1, 600, 5)
       await rpc(db, u, 'add_meal', 'Pasta al pomodoro', 480, 300, 14, 80, 9, 'photo', '[]')
       await db.exec(read('supabase/setup.sql'))
       expect((await rpc<any>(db, u, 'my_stats')).totals.points).toBe(10)

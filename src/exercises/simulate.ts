@@ -259,3 +259,77 @@ export function plankFrames(segments: Segment[], t0 = 0): { t: number; dev: numb
   }
   return out
 }
+
+// ───────────── Affondi ─────────────
+
+import type { BridgeConfig, LungeConfig } from './config.ts'
+
+export const TEST_LUNGE_CONFIG: LungeConfig = {
+  knee: { upMin: 160, downStart: 150, depthMax: 105, attemptBelow: 130, turnDelta: 15, stallMs: 1200, stallEps: 1.5 },
+  position: { minBodyTiltDeg: 55, minVisibility: 0.5 },
+  smoothing: { tauMs: 80 },
+  tracking: { lostToleranceMs: 600, sideSwitchMargin: 0.15 },
+}
+
+/** Una persona in piedi vista di fronte, con il ginocchio sinistro e destro piegati di angoli diversi. */
+export function makeLungePose(leftKneeDeg: number, rightKneeDeg: number, opts: { visibility?: number; t?: number } = {}): ExerciseInput {
+  const { visibility = 0.9, t = 0 } = opts
+  const L = 0.45
+  const image = emptyLandmarks()
+  const world = emptyLandmarks()
+  for (const side of ['left', 'right'] as const) {
+    const sx = side === 'left' ? 1 : -1
+    const kneeDeg = side === 'left' ? leftKneeDeg : rightKneeDeg
+    const half = (kneeDeg * Math.PI) / 360
+    const d = 2 * L * Math.sin(half)
+    const k = L * Math.cos(half)
+    const pts = {
+      shoulder: { x: sx * 0.18, y: -d - 0.5, z: 0 },
+      hip: { x: sx * 0.15, y: -d, z: 0 },
+      knee: { x: sx * 0.15, y: -d / 2, z: -k },
+      ankle: { x: sx * 0.15, y: 0, z: 0 },
+    }
+    for (const [name, p] of Object.entries(pts)) {
+      const idx = SIDE_INDEX[side][name as keyof typeof pts]
+      world[idx] = { ...p, visibility }
+      image[idx] = { x: 0.5 + p.x * 0.5, y: 0.7 + p.y * 0.3, z: 0, visibility }
+    }
+  }
+  return { landmarks: image, worldLandmarks: world, timestamp: t }
+}
+
+// ───────────── Ponte glutei ─────────────
+
+export const TEST_BRIDGE_CONFIG: BridgeConfig = {
+  hip: { restMax: 135, startAbove: 145, attemptAbove: 152, liftMin: 165, turnDelta: 8, stallMs: 1200, stallEps: 1.5 },
+  position: { maxTiltDeg: 60, minVisibility: 0.5 },
+  smoothing: { tauMs: 80 },
+  tracking: { lostToleranceMs: 500, sideSwitchMargin: 0.15 },
+}
+
+/**
+ * Una persona sdraiata di fianco con l'anca (spalla-anca-ginocchio) all'angolo dato:
+ * ~120° = bacino a terra, ~175° = bacino alto, corpo in linea retta.
+ * `standing`: invece è in piedi, quindi NON in posizione.
+ */
+export function makeBridgePose(hipDeg: number, opts: { standing?: boolean; visibility?: number; t?: number } = {}): ExerciseInput {
+  const { standing = false, visibility = 0.9, t = 0 } = opts
+  const a = (hipDeg * Math.PI) / 180
+  const hip = { x: 0, y: 0, z: 0 }
+  // la spalla è a sinistra, orizzontale; il ginocchio forma con essa l'angolo dell'anca (y verso il basso)
+  const shoulder = standing ? { x: 0, y: -0.6, z: 0 } : { x: -0.5, y: 0, z: 0 }
+  const knee = standing ? { x: 0, y: 0.45, z: 0 } : { x: -0.45 * Math.cos(a), y: -0.45 * Math.sin(a), z: 0 }
+  const pts = { shoulder, hip, knee }
+
+  const image = emptyLandmarks()
+  const world = emptyLandmarks()
+  for (const side of ['left', 'right'] as const) {
+    for (const [name, p] of Object.entries(pts)) {
+      const idx = SIDE_INDEX[side][name as keyof typeof pts]
+      const vis = side === 'right' ? visibility : 0.1
+      world[idx] = { ...p, visibility: vis }
+      image[idx] = { x: 0.5 + p.x * 0.4, y: 0.6 + p.y * 0.4, z: 0, visibility: vis }
+    }
+  }
+  return { landmarks: image, worldLandmarks: world, timestamp: t }
+}

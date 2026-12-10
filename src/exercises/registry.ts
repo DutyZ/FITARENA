@@ -1,3 +1,5 @@
+import { BridgeDetector } from './bridge.ts'
+import { LungeDetector } from './lunge.ts'
 import { PlankDetector, type HoldState } from './plank.ts'
 import { PushupDetector } from './pushup.ts'
 import { SitupDetector } from './situp.ts'
@@ -6,7 +8,7 @@ import type { ExerciseInput } from './common.ts'
 import type { RepState } from './RepDetector.ts'
 import { GUIDES, type Guide } from './guides.ts'
 
-export type ExerciseId = 'pushup' | 'squat' | 'situp' | 'plank'
+export type ExerciseId = 'pushup' | 'squat' | 'situp' | 'plank' | 'lunge' | 'bridge'
 
 export type ExerciseState = RepState | HoldState
 
@@ -73,6 +75,28 @@ export const EXERCISES: Record<ExerciseId, ExerciseDefinition> = {
     },
     guide: GUIDES.situp,
   },
+  lunge: {
+    id: 'lunge',
+    label: 'Affondi',
+    kind: 'reps',
+    create: () => new LungeDetector(),
+    describeLive: (s) => {
+      if (s.kind !== 'reps' || !s.live) return 'Mettiti in piedi davanti alla telecamera, corpo intero'
+      return `Ginocchio davanti ${deg(s.live.angle)}${s.live.inPosition ? '' : ' · fuori posizione'}`
+    },
+    guide: GUIDES.lunge,
+  },
+  bridge: {
+    id: 'bridge',
+    label: 'Ponte glutei',
+    kind: 'reps',
+    create: () => new BridgeDetector(),
+    describeLive: (s) => {
+      if (s.kind !== 'reps' || !s.live) return 'Sdraiati di fianco alla telecamera, ginocchia piegate'
+      return `Anca ${deg(s.live.metrics.hip ?? 0)}${s.live.inPosition ? '' : ' · fuori posizione'}`
+    },
+    guide: GUIDES.bridge,
+  },
   plank: {
     id: 'plank',
     label: 'Plank',
@@ -86,4 +110,4 @@ export const EXERCISES: Record<ExerciseId, ExerciseDefinition> = {
   },
 }
 
-export const EXERCISE_LIST: ExerciseDefinition[] = [EXERCISES.pushup, EXERCISES.squat, EXERCISES.situp, EXERCISES.plank]
+export const EXERCISE_LIST: ExerciseDefinition[] = [EXERCISES.pushup, EXERCISES.squat, EXERCISES.situp, EXERCISES.plank, EXERCISES.lunge, EXERCISES.bridge]

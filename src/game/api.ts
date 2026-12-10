@@ -3,6 +3,7 @@ import type {
   ExerciseRule,
   Friend,
   FriendRequestResult,
+  Challenge,
   LeaderRow,
   MyStats,
   Period,
@@ -43,6 +44,10 @@ const MESSAGES: Record<string, string> = {
   ai_failed: 'Non sono riuscito ad analizzare la foto. Riprova, magari con più luce.',
   not_food: 'Nella foto non vedo del cibo. Riprova inquadrando il piatto.',
   bad_request: 'La foto non è valida. Riprova con un’altra.',
+  not_a_friend: 'Puoi sfidare solo i tuoi amici.',
+  confirmation_mismatch: 'Il nome utente scritto non corrisponde: non ho cancellato nulla.',
+  too_many_favorites: 'Hai già 30 preferiti: toglierne uno per aggiungerne altri.',
+  too_many_challenges: 'Hai già troppe sfide in corso: aspetta che finisca una.',
 }
 
 function messageFor(code: string): string {
@@ -70,8 +75,9 @@ export async function fetchExerciseRules(): Promise<ExerciseRule[]> {
 }
 
 /** Salva un allenamento. I punti NON si passano: li calcola il database. */
-export function submitWorkout(exercise: string, validReps: number, rejectedReps: number, seconds: number): Promise<SubmitResult> {
+export function submitWorkout(exercise: string, validReps: number, rejectedReps: number, seconds: number, clientId?: string): Promise<SubmitResult> {
   return rpc<SubmitResult>('submit_workout', {
+    p_client_id: clientId ?? null,
     p_exercise: exercise,
     p_valid_reps: validReps,
     p_rejected_reps: rejectedReps,
@@ -94,6 +100,17 @@ export async function fetchRecentWorkouts(limit = 15): Promise<WorkoutRow[]> {
   if (error) throw new GameApiError(codeOf(error), error)
   return data as WorkoutRow[]
 }
+
+// ───────────── Sfide ─────────────
+
+export const listChallenges = () => rpc<Challenge[]>('list_challenges')
+
+/** `exercise` null = tutti gli esercizi (vince chi fa più punti). */
+export const createChallenge = (exercise: string | null, days: number, usernames: string[]) =>
+  rpc<{ id: string; invited: number }>('create_challenge', { p_exercise: exercise, p_days: days, p_usernames: usernames })
+
+export const respondChallenge = (id: string, accept: boolean) => rpc<null>('respond_challenge', { p_id: id, p_accept: accept })
+export const leaveChallenge = (id: string) => rpc<null>('leave_challenge', { p_id: id })
 
 // ───────────── Amici ─────────────
 
@@ -133,3 +150,10 @@ export async function updateDisplayName(displayName: string): Promise<void> {
 export async function isUsernameAvailable(username: string): Promise<boolean> {
   return rpc<boolean>('username_available', { p_username: username })
 }
+
+// ───────────── I miei dati ─────────────
+
+export const exportMyData = () => rpc<Record<string, unknown>>('export_my_data')
+
+/** Cancella l'account e tutti i dati. `username` va riscritto per conferma. */
+export const deleteMyAccount = (username: string) => rpc<null>('delete_my_account', { p_confirm: username })

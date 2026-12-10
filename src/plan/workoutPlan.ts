@@ -1,16 +1,30 @@
-// La "scheda": quali esercizi, quante serie e ripetizioni, in quali giorni. Funzione pura e testata.
-import { directionOf, type BodyProfile, type Direction, type FitnessLevel } from './body.ts'
+// La "scheda": quali esercizi, quante serie e ripetizioni, in quali giorni. Funzioni pure e testate.
+//
+// La scheda cambia da sola ogni BLOCK_WEEKS settimane ("blocco"): a ogni blocco gli esercizi ruotano e, ogni due
+// blocchi, la fase sale (STAGE_NAMES) con varianti più difficili. Dentro il blocco la seconda settimana ha qualche
+// ripetizione in più.
 import type { ExerciseId } from '../exercises/registry.ts'
+import { directionOf, type BodyProfile, type Direction, type FitnessLevel } from './body.ts'
+import { CATALOG, type Category, type PlanExercise } from './catalog.ts'
 
 export interface PlanItem {
-  exercise: ExerciseId
+  /** Id nel catalogo (es. "diamond_pushup"). */
+  exercise: string
+  label: string
+  category: Category
+  tier: number
   sets: number
   /** Ripetizioni per serie (esercizi a ripetizioni). */
   reps?: number
-  /** Secondi per serie (plank). */
+  /** Secondi per serie (esercizi a tenuta, come il plank). */
   seconds?: number
+  /** La quantità è per lato / per gamba. */
+  perSide: boolean
   /** Riposo tra le serie, in secondi. */
   restSeconds: number
+  /** Esercizio che la telecamera usa per contarlo (undefined = si fa senza conteggio). */
+  trackAs?: ExerciseId
+  howTo: string
 }
 
 export interface PlanDay {
@@ -23,7 +37,12 @@ export interface PlanDay {
 }
 
 export interface WorkoutPlan {
-  week: number
+  /** Blocco (0 = primo) e settimana dentro il blocco (1..BLOCK_WEEKS). */
+  block: number
+  weekInBlock: number
+  /** Fase raggiunta: 0 = Basi … MAX_STAGE. */
+  stage: number
+  stageName: string
   direction: Direction
   days: PlanDay[]
   /** Consigli fuori dagli allenamenti, in linea con l'obiettivo. */
@@ -31,6 +50,14 @@ export interface WorkoutPlan {
 }
 
 export const WEEKDAYS = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica']
+
+/** Ogni quante settimane la scheda si rinnova. */
+export const BLOCK_WEEKS = 2
+export const MAX_STAGE = 4
+export const STAGE_NAMES = ['Basi', 'Costruzione', 'Intensità', 'Sfida', 'Élite']
+
+/** Da quale fase si parte, in base al livello dichiarato. */
+export const START_STAGE: Record<FitnessLevel, number> = { beginner: 0, intermediate: 1, advanced: 2 }
 
 /** In quali giorni allenarsi: distanziati per lasciare riposo tra una seduta e l'altra. */
 export const SCHEDULE: Record<number, number[]> = {
@@ -42,104 +69,162 @@ export const SCHEDULE: Record<number, number[]> = {
   6: [0, 1, 2, 3, 4, 5],
 }
 
-/** Valori di partenza per serie, per livello (settimana 1). */
-const BASE: Record<FitnessLevel, Record<ExerciseId, { reps?: number; seconds?: number; sets: number }>> = {
-  beginner: {
-    pushup: { reps: 6, sets: 3 },
-    squat: { reps: 10, sets: 3 },
-    situp: { reps: 8, sets: 3 },
-    plank: { seconds: 20, sets: 3 },
-  },
-  intermediate: {
-    pushup: { reps: 12, sets: 3 },
-    squat: { reps: 18, sets: 3 },
-    situp: { reps: 15, sets: 3 },
-    plank: { seconds: 40, sets: 3 },
-  },
-  advanced: {
-    pushup: { reps: 20, sets: 4 },
-    squat: { reps: 30, sets: 4 },
-    situp: { reps: 25, sets: 4 },
-    plank: { seconds: 75, sets: 4 },
-  },
-}
+/** Quanto cresce il carico dalla prima alla seconda settimana del blocco. */
+export const PROGRESSION_PER_WEEK = 0.08
 
+const BASE_SETS: Record<FitnessLevel, number> = { beginner: 3, intermediate: 3, advanced: 4 }
 /** Recupero tra le serie: per dimagrire più breve (più ritmo), per la massa più lungo (più forza). */
 const REST: Record<Direction, number> = { lose: 30, maintain: 45, gain: 60 }
 
-/** Le sedute alternano due combinazioni; con 1-3 giorni si fa tutto il corpo ogni volta. */
-const FULL_BODY: ExerciseId[] = ['squat', 'pushup', 'situp', 'plank']
-const SESSION_A: ExerciseId[] = ['pushup', 'situp', 'plank']
-const SESSION_B: ExerciseId[] = ['squat', 'pushup', 'plank']
+// ───────────── Dove siamo nel piano ─────────────
 
-/** Quanto cresce il carico: +8% a settimana, fino alla settimana 4; poi si riparte con un po' più di base. */
-export const PROGRESSION_PER_WEEK = 0.08
-export const PLAN_WEEKS = 4
-
-function scale(value: number, week: number): number {
-  return Math.round(value * (1 + PROGRESSION_PER_WEEK * (week - 1)))
+export interface PlanPosition {
+  /** Settimane trascorse dall'inizio (0 = la prima). */
+  weekIndex: number
+  block: number
+  /** 1..BLOCK_WEEKS */
+  weekInBlock: number
+  /** Giorni che mancano al prossimo rinnovo della scheda. */
+  daysToNextBlock: number
 }
 
-/** Settimana del ciclo (1..4) per la data data la partenza del piano. */
-export function planWeek(startedAt: Date, now: Date = new Date()): number {
-  const weeks = Math.floor((now.getTime() - startedAt.getTime()) / (7 * 86_400_000))
-  return (Math.max(0, weeks) % PLAN_WEEKS) + 1
+export function planPosition(startedAt: Date, now: Date = new Date()): PlanPosition {
+  const days = Math.max(0, Math.floor((now.getTime() - startedAt.getTime()) / 86_400_000))
+  const weekIndex = Math.floor(days / 7)
+  const blockDays = BLOCK_WEEKS * 7
+  return {
+    weekIndex,
+    block: Math.floor(days / blockDays),
+    weekInBlock: (weekIndex % BLOCK_WEEKS) + 1,
+    daysToNextBlock: blockDays - (days % blockDays),
+  }
 }
 
-export function buildWorkoutPlan(p: Pick<BodyProfile, 'level' | 'workoutDays' | 'weightKg' | 'targetWeightKg' | 'age'>, week = 1): WorkoutPlan {
+/**
+ * Fase della scheda: parte dal livello dichiarato e sale di uno ogni due blocchi (4 settimane), così la difficoltà
+ * cresce con calma. Ogni blocco però cambia comunque gli esercizi, ruotando tra quelli della fase.
+ */
+export function stageFor(level: FitnessLevel, block: number): number {
+  return Math.min(MAX_STAGE, START_STAGE[level] + Math.ceil(Math.max(0, block) / 2))
+}
+
+// ───────────── Scelta degli esercizi ─────────────
+
+type Template = 'full' | 'A' | 'B'
+
+/** Quali gruppi muscolari, in ordine di importanza: gli esercizi di una seduta sono i primi N. */
+const SLOTS: Record<Template, Category[]> = {
+  full: ['legs', 'push', 'core', 'back', 'push', 'core', 'legs'],
+  A: ['push', 'core', 'push', 'back', 'core', 'push'],
+  B: ['legs', 'push', 'core', 'legs', 'back', 'core'],
+}
+
+const TEMPLATE_NAME: Record<Template, string> = { full: 'Tutto il corpo', A: 'Spinta e addominali', B: 'Gambe e core' }
+
+/**
+ * Sceglie un esercizio per un "posto" della seduta: tra quelli non ancora usati, i più difficili che la
+ * fase permette (tier ≤ fase + 1). Se il gruppo ha finito le scelte, passa a un altro gruppo.
+ */
+function pick(pool: readonly PlanExercise[], category: Category, maxTier: number, used: Set<string>, rotate: number): PlanExercise | null {
+  const free = (list: readonly PlanExercise[]) => list.filter((e) => !used.has(e.id))
+  const inCategory = free(pool.filter((e) => e.category === category))
+  const allowed = inCategory.filter((e) => e.tier <= maxTier).sort((a, b) => b.tier - a.tier)
+  // le due difficoltà più alte permesse; "rotate" cambia la scelta da un giorno all'altro
+  const top = allowed.filter((e) => e.tier >= (allowed[0]?.tier ?? 0) - 1)
+  if (top.length > 0) return top[rotate % top.length]
+  const harder = inCategory.filter((e) => e.tier === maxTier + 1)
+  if (harder.length > 0) return harder[rotate % harder.length]
+  // gruppo esaurito: il più adatto tra gli altri gruppi
+  const others = free(pool).filter((e) => e.tier <= maxTier + 1).sort((a, b) => Math.abs(a.tier - maxTier) - Math.abs(b.tier - maxTier))
+  return others[0] ?? null
+}
+
+function tipsFor(direction: Direction, days: number, stage: number): string[] {
+  const common = ['Riscaldati 3-5 minuti prima di cominciare (mobilità di spalle, anche e caviglie).', 'Dormi 7-9 ore: è lì che il corpo recupera.']
+  const stageTip = stage >= 3 ? 'Sei in una fase impegnativa: se un esercizio è troppo duro, torna alla versione più semplice e fai meno ripetizioni fatte bene.' : ''
+  const list =
+    direction === 'lose'
+      ? ['Cammina almeno 30 minuti nei giorni di riposo: aiuta a consumare calorie senza stancarti troppo.', 'Recuperi brevi tra le serie: tengono il battito alto.']
+      : direction === 'gain'
+        ? [
+            'Per far crescere i muscoli a corpo libero devi aumentare la difficoltà: scendi lento (3 secondi) e fai una pausa in basso.',
+            'Mangia le calorie indicate ogni giorno, anche quando non ti alleni, con proteine a ogni pasto.',
+          ]
+        : [days <= 2 ? 'Con pochi giorni, cerca di non saltare nessuna seduta: la costanza conta più dell’intensità.' : 'Cambia ogni tanto il ritmo: una settimana più veloce, una più lenta.']
+  return [...list, ...(stageTip ? [stageTip] : []), ...common]
+}
+
+export type PlanInput = Pick<BodyProfile, 'level' | 'workoutDays' | 'exercisesPerSession' | 'weightKg' | 'targetWeightKg' | 'age'>
+
+/** La scheda di un certo blocco e settimana (di default il primo giorno del piano). */
+export function buildWorkoutPlan(p: PlanInput, block = 0, weekInBlock = 1): WorkoutPlan {
   const direction = directionOf(p)
-  const days = SCHEDULE[Math.min(6, Math.max(1, p.workoutDays))]
-  const fullBody = p.workoutDays <= 3
-  const base = BASE[p.level]
-  // Con l'obiettivo di massa si fa un'ulteriore serie sugli esercizi di spinta e gambe
-  const extraSet = direction === 'gain' ? 1 : 0
-  const rest = REST[direction]
+  const stage = stageFor(p.level, block)
+  const maxTier = stage + 1
+  const dayCount = Math.min(6, Math.max(1, p.workoutDays))
+  const perSession = Math.min(6, Math.max(3, p.exercisesPerSession))
+  const gain = direction === 'gain'
+  // Chi vuole mettere massa salta gli esercizi "da fiato" (salti, scalatori): servono più forza e meno cardio
+  const pool = CATALOG.filter((e) => !(gain && e.cardio))
+  const progress = 1 + PROGRESSION_PER_WEEK * (Math.max(1, weekInBlock) - 1)
 
-  const plan: PlanDay[] = days.map((weekday, i) => {
-    const exercises = fullBody ? FULL_BODY : i % 2 === 0 ? SESSION_A : SESSION_B
-    const items: PlanItem[] = exercises.map((exercise) => {
-      const b = base[exercise]
-      const sets = b.sets + (extraSet && (exercise === 'pushup' || exercise === 'squat') ? 1 : 0)
-      return b.reps !== undefined
-        ? { exercise, sets, reps: scale(b.reps, week), restSeconds: rest }
-        : { exercise, sets, seconds: scale(b.seconds ?? 20, week), restSeconds: rest }
-    })
-    const work = items.reduce((t, it) => t + it.sets * (it.reps !== undefined ? it.reps * 3 : (it.seconds ?? 0)), 0)
-    const resting = items.reduce((t, it) => t + it.sets * it.restSeconds, 0)
-    return {
-      weekday,
-      name: fullBody ? 'Tutto il corpo' : i % 2 === 0 ? 'Spinta e addominali' : 'Gambe e spinta',
-      items,
-      minutes: Math.max(5, Math.round((work + resting) / 60 / 5) * 5),
+  const days: PlanDay[] = SCHEDULE[dayCount].map((weekday, dayIndex) => {
+    const template: Template = dayCount <= 3 ? 'full' : dayIndex % 2 === 0 ? 'A' : 'B'
+    const used = new Set<string>()
+    const items: PlanItem[] = []
+    for (const category of SLOTS[template].slice(0, perSession)) {
+      const e = pick(pool, category, maxTier, used, dayIndex + block * 2)
+      if (!e) continue
+      used.add(e.id)
+      items.push(toItem(e, p.level, stage, direction, progress))
     }
+    // il lavoro più impegnativo prima, quando si è freschi
+    items.sort((a, b) => b.tier - a.tier)
+    return { weekday, name: TEMPLATE_NAME[template], items, minutes: estimateMinutes(items) }
   })
 
-  return { week, direction, days: plan, tips: tipsFor(direction, p.workoutDays) }
+  return { block, weekInBlock, stage, stageName: STAGE_NAMES[stage], direction, days, tips: tipsFor(direction, p.workoutDays, stage) }
 }
 
-function tipsFor(direction: Direction, days: number): string[] {
-  const common = ['Riscaldati 3-5 minuti prima di cominciare (mobilità di spalle, anche e caviglie).', 'Dormi 7-9 ore: è lì che il corpo recupera.']
-  if (direction === 'lose') {
-    return [
-      'Cammina almeno 30 minuti nei giorni di riposo: aiuta a consumare calorie senza stancarti troppo.',
-      'Recuperi brevi tra le serie: tengono il battito alto.',
-      ...common,
-    ]
+function toItem(e: PlanExercise, level: FitnessLevel, stage: number, direction: Direction, progress: number): PlanItem {
+  const amount = Math.max(1, Math.round(e.amount[level] * progress))
+  // più serie con la fase e, per la massa, sulle spinte e sulle gambe; mai oltre 5
+  const sets = Math.min(5, BASE_SETS[level] + (stage >= 3 ? 1 : 0) + (direction === 'gain' && (e.category === 'push' || e.category === 'legs') ? 1 : 0))
+  return {
+    exercise: e.id,
+    label: e.label,
+    category: e.category,
+    tier: e.tier,
+    sets,
+    ...(e.kind === 'reps' ? { reps: amount } : { seconds: amount }),
+    perSide: e.perSide ?? false,
+    restSeconds: REST[direction] + (e.tier >= 4 ? 15 : 0),
+    trackAs: e.trackAs,
+    howTo: e.howTo,
   }
-  if (direction === 'gain') {
-    return [
-      'Con il solo corpo libero, per crescere devi aumentare la difficoltà: rallenta la discesa (3 secondi) e fai pause in basso.',
-      'Mangia le calorie indicate ogni giorno, anche quando non ti alleni.',
-      ...common,
-    ]
-  }
-  return [
-    days <= 2 ? 'Con pochi giorni, cerca di non saltare nessuna seduta: la costanza conta più dell’intensità.' : 'Cambia ogni tanto il ritmo: una settimana più veloce, una più lenta.',
-    ...common,
-  ]
 }
 
-/** "3 × 12" oppure "3 × 40 s". */
+/** ~3 secondi a ripetizione (il doppio se da fare per lato) + i recuperi, arrotondato a 5 minuti. */
+function estimateMinutes(items: PlanItem[]): number {
+  let seconds = 0
+  for (const it of items) {
+    const side = it.perSide ? 2 : 1
+    seconds += it.sets * side * (it.reps !== undefined ? it.reps * 3 : (it.seconds ?? 0)) + it.sets * it.restSeconds
+  }
+  return Math.max(5, Math.round(seconds / 60 / 5) * 5)
+}
+
+/** La seduta di oggi (null = giorno di riposo) e la prossima in programma. weekday: 0 = lunedì … 6 = domenica. */
+export function sessionForToday(plan: WorkoutPlan, weekday: number): { today: PlanDay | null; next: PlanDay | null } {
+  const today = plan.days.find((d) => d.weekday === weekday) ?? null
+  const later = plan.days.filter((d) => d.weekday > weekday)
+  // dopo l'ultimo giorno della settimana si riparte dal primo
+  const next = later[0] ?? plan.days.find((d) => d.weekday !== weekday) ?? null
+  return { today, next }
+}
+
+/** "3 × 12", "3 × 12 per lato", "3 × 40 s". */
 export function describeItem(it: PlanItem): string {
-  return it.reps !== undefined ? `${it.sets} × ${it.reps}` : `${it.sets} × ${it.seconds} s`
+  const amount = it.reps !== undefined ? `${it.reps}` : `${it.seconds} s`
+  return `${it.sets} × ${amount}${it.perSide ? ' per lato' : ''}`
 }

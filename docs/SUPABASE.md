@@ -28,15 +28,15 @@ da copiare in un file `.env` (che **non va mai committato**: è già escluso da 
 
    | esercizi | livelli | badge | impostazioni | esito |
    | --- | --- | --- | --- | --- |
-   | 4 | 10 | 16 | 6 | tutto pronto: ora puoi usare l'app |
+   | 6 | 10 | 17 | 6 | tutto pronto: ora puoi usare l'app |
 
    Se vedi questa riga, tabelle, regole di sicurezza, funzioni, punteggi, livelli e badge sono installati. Niente altro da fare qui.
 
 > **Hai già installato il database in passato?** Quando l'app riceve nuove funzioni (es. Piano e pasti) basta
 > incollare di nuovo **tutto** `setup.sql` e premere Run: non cancella i dati esistenti.
 
-Il file si può rieseguire senza problemi. Contiene tre cose generate in automatico: lo schema
-([`schema.sql`](../supabase/schema.sql)), i dati personali di corpo e pasti ([`fitness.sql`](../supabase/fitness.sql)) e le regole del gioco di [GAME.md](../GAME.md)
+Il file si può rieseguire senza problemi. Contiene quattro cose generate in automatico: lo schema
+([`schema.sql`](../supabase/schema.sql)), i dati personali di corpo e pasti ([`fitness.sql`](../supabase/fitness.sql)), le sfide tra amici ([`challenges.sql`](../supabase/challenges.sql)) e le regole del gioco di [GAME.md](../GAME.md)
 ([`game_rules.sql`](../supabase/game_rules.sql)). Se cambi le regole non devi reinstallare tutto: vedi il passo 6.
 
 **Controllo (facoltativo):** in **Table Editor** devi vedere le tabelle `profiles`, `friendships`, `workouts`,
@@ -59,7 +59,14 @@ Menu **Authentication**:
   - **Site URL**: `http://localhost:5173` mentre sviluppi (poi l'indirizzo reale dell'app);
   - **Redirect URLs**: aggiungi `http://localhost:5173/**` e, se provi dal telefono con `npm run dev:phone`,
     anche `https://192.168.x.x:5173/**` (il tuo indirizzo di rete).
-  - Serve solo al link di conferma email: se hai disattivato la conferma non cambia nulla.
+  - Servono al link di **"password dimenticata"**: l'email porta alla pagina indicata in *Site URL*. Se resta
+    `http://localhost:3000`, chi clicca il link finisce su una pagina che non esiste. Quando l'app è online metti
+    come **Site URL** il suo indirizzo (es. `https://fitarena-seven.vercel.app`) e aggiungi
+    `https://fitarena-seven.vercel.app/**` tra i **Redirect URLs**.
+  - Vale anche per il link di conferma email, se lo lasci attivo.
+- Con **Confirm email** spento chi si registra entra subito, ma può usare anche email sbagliate o false: se
+  sbaglia l'indirizzo non potrà recuperare la password. Se condividi l'app con tanti sconosciuti, attiva il captcha
+  in **Attack Protection**.
 
 ## 4. Copia le due chiavi nel file `.env`
 

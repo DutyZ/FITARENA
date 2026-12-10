@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { GameApiError } from '../game/api.ts'
 import { useAsync } from '../game/useAsync.ts'
 import { fetchWeightHistory, logWeight, type SavedBody } from '../plan/api.ts'
-import { computeNutrition, formatWeeks, LIMITS, type Eta } from '../plan/body.ts'
+import { computeNutrition, formatWeeks, LIMITS, type Eta, type NutritionPlan } from '../plan/body.ts'
 import Loadable from './Loadable.tsx'
 import WeightChart from './WeightChart.tsx'
 
@@ -60,39 +60,13 @@ export default function NutritionView({ body, onWeightLogged }: { body: SavedBod
       </section>
 
       {plan.direction !== 'maintain' && (
-        <section className="card" aria-label="Sgarri">
-          <h3>E se faccio degli sgarri?</h3>
-          <p className="muted">Un pranzo fuori o una pizza ogni tanto va bene: vediamo quanto cambia il traguardo.</p>
-          <div className="seg seg--small cheats" role="radiogroup" aria-label="Sgarri a settimana">
-            {[0, 1, 2, 3, 4].map((n) => (
-              <button key={n} type="button" role="radio" aria-checked={n === cheats} className={'seg__item' + (n === cheats ? ' seg__item--active' : '')} onClick={() => setCheats(n)}>
-                {n === 0 ? 'Nessuno' : n === 1 ? '1 sgarro' : `${n} sgarri`}
-              </button>
-            ))}
-          </div>
-          <p className="cheats__result">
-            {cheats === 0 ? 'Senza sgarri' : `Con ${cheats} a settimana (+${p.cheatExtraKcal} kcal l’uno)`}: <b>{etaText(preview.eta)}</b>
-          </p>
-          {cheats > 0 && plan.etaNoCheats && preview.eta && (
-            <p className="muted">
-              {preview.eta.weeks > plan.etaNoCheats.weeks
-                ? `Arrivi ${formatWeeks(preview.eta.weeks - plan.etaNoCheats.weeks).replace('circa ', '')} più tardi.`
-                : `Arrivi ${formatWeeks(plan.etaNoCheats.weeks - preview.eta.weeks).replace('circa ', '')} prima.`}
-            </p>
-          )}
-          {cheats > 0 && plan.direction === 'lose' && (
-            <p className="cheats__comp">
-              {preview.compensationPossible ? (
-                <>
-                  Per non allungare i tempi, nei giorni normali scendi a <b>{preview.compensatedKcal} kcal</b> invece di {plan.dailyKcal}.
-                </>
-              ) : (
-                <>Per compensare dovresti mangiare troppo poco: meglio accettare qualche settimana in più o ridurre gli sgarri.</>
-              )}
-            </p>
-          )}
-          {cheats > 0 && !preview.eta && <p className="form__error">Con questi sgarri non arrivi all’obiettivo.</p>}
-        </section>
+        <CheatsCard
+          plan={plan}
+          preview={preview}
+          cheats={cheats}
+          extraKcal={p.cheatExtraKcal}
+          onChange={setCheats}
+        />
       )}
 
       <section className="card" aria-label="Peso">
@@ -147,5 +121,75 @@ function WeightForm({ current, onLogged }: { current: number; onLogged: () => vo
       </div>
       {msg && <p className={msg.ok ? 'form__ok' : 'form__error'}>{msg.text}</p>}
     </form>
+  )
+}
+
+/** Simulatore degli sgarri. Per dimagrire allungano i tempi; per mettere massa NON li accorciano. */
+function CheatsCard({
+  plan,
+  preview,
+  cheats,
+  extraKcal,
+  onChange,
+}: {
+  plan: NutritionPlan
+  preview: NutritionPlan
+  cheats: number
+  extraKcal: number
+  onChange: (n: number) => void
+}) {
+  const gain = plan.direction === 'gain'
+  const scenario = plan.scenarios[cheats]
+  const cap = plan.leanSurplusCapWeek
+
+  return (
+    <section className="card" aria-label="Sgarri">
+      <h3>E se faccio degli sgarri?</h3>
+      <p className="muted">
+        {gain
+          ? 'Per mettere muscoli gli sgarri non accorciano i tempi: di solito sono cibi grassi e le calorie in più vanno soprattutto in grasso. La soluzione è tenerli dentro il budget della settimana.'
+          : 'Un pranzo fuori o una pizza ogni tanto va bene: vediamo quanto cambia il traguardo.'}
+      </p>
+      <div className="seg seg--small cheats" role="radiogroup" aria-label="Sgarri a settimana">
+        {[0, 1, 2, 3, 4].map((n) => (
+          <button key={n} type="button" role="radio" aria-checked={n === cheats} className={'seg__item' + (n === cheats ? ' seg__item--active' : '')} onClick={() => onChange(n)}>
+            {n === 0 ? 'Nessuno' : n === 1 ? '1 sgarro' : `${n} sgarri`}
+          </button>
+        ))}
+      </div>
+
+      <p className="cheats__result">
+        {cheats === 0 ? 'Senza sgarri' : `Con ${cheats} a settimana (+${extraKcal} kcal l’uno)`}: <b>{etaText(preview.eta)}</b>
+      </p>
+
+      {!gain && cheats > 0 && plan.etaNoCheats && preview.eta && (
+        <p className="muted">
+          Arrivi {formatWeeks(preview.eta.weeks - plan.etaNoCheats.weeks).replace('circa ', '')} più tardi.
+        </p>
+      )}
+
+      {cheats > 0 && (
+        <p className="cheats__comp">
+          {scenario.feasible ? (
+            <>
+              {gain ? 'Per restare sul ritmo, nei giorni normali mangia' : 'Per non allungare i tempi, nei giorni normali scendi a'} <b>{scenario.normalDayKcal} kcal</b> invece di {plan.dailyKcal}.
+            </>
+          ) : gain ? (
+            <>Con tanti sgarri i giorni normali scenderebbero sotto il mantenimento ({plan.maintenance} kcal): per mettere massa riduci gli sgarri.</>
+          ) : (
+            <>Per compensare dovresti mangiare troppo poco: meglio accettare qualche settimana in più o ridurre gli sgarri.</>
+          )}
+        </p>
+      )}
+
+      {gain && cheats > 0 && cap !== null && (
+        <p className={scenario.weeklyBalanceIfExtra > cap ? 'form__error' : 'muted'}>
+          Se invece li mangi in più senza togliere nulla: surplus di {scenario.weeklyBalanceIfExtra} kcal a settimana (utile per i muscoli fino a circa {cap}).
+          {scenario.weeklyBalanceIfExtra > cap ? ' Oltre quel limite l’eccesso diventa soprattutto grasso.' : ' Per ora ci stai dentro.'}
+        </p>
+      )}
+
+      {!gain && cheats > 0 && !preview.eta && <p className="form__error">Con questi sgarri non arrivi all’obiettivo.</p>}
+    </section>
   )
 }

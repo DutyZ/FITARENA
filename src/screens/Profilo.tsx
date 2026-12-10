@@ -2,7 +2,9 @@ import { useState, type FormEvent } from 'react'
 import { useAuth } from '../auth/context.ts'
 import { BadgeGrid, LevelCard, StreakCard } from '../components/GameCards.tsx'
 import Loadable from '../components/Loadable.tsx'
+import MyDataCard from '../components/MyDataCard.tsx'
 import NeedsAccount from '../components/NeedsAccount.tsx'
+import NewPasswordForm from '../components/NewPasswordForm.tsx'
 import { fetchMyProfile, fetchMyStats, fetchRecentWorkouts, GameApiError, updateDisplayName } from '../game/api.ts'
 import { formatDuration, plural } from '../game/scoring.ts'
 import type { ExerciseStats, MyStats } from '../game/types.ts'
@@ -92,6 +94,13 @@ function ProfiloContent({ userId, email, onSignOut }: { userId: string; email: s
         </Loadable>
 
         <RenameForm current={profile.data?.display_name ?? ''} onDone={profile.reload} />
+
+        <details className="card">
+          <summary>Cambia password</summary>
+          <NewPasswordForm submitLabel="Cambia password" />
+        </details>
+
+        {profile.data && <MyDataCard username={profile.data.username} />}
 
         <button type="button" className="btn btn--ghost" onClick={() => void onSignOut()}>
           Esci

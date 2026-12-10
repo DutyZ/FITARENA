@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeAuthError, USERNAME_RE, validateSignIn, validateSignUp } from './validation.ts'
+import { describeAuthError, USERNAME_RE, validateEmail, validateNewPassword, validateSignIn, validateSignUp } from './validation.ts'
 
 const ok = { email: 'a@b.it', password: 'segreta1', username: 'Mario_88' }
 
@@ -40,5 +40,26 @@ describe('describeAuthError', () => {
     expect(describeAuthError('email rate limit exceeded')).toMatch(/Troppi tentativi/)
     expect(describeAuthError('Database error saving new user')).toMatch(/nome utente/)
     expect(describeAuthError('qualcosa di strano')).toBe('Operazione non riuscita. Riprova.')
+  })
+})
+
+
+describe('password dimenticata / cambio password', () => {
+  it('validateEmail', () => {
+    expect(validateEmail('a@b.it')).toBeNull()
+    expect(validateEmail('  a@b.it ')).toBeNull()
+    expect(validateEmail('a@b')).not.toBeNull()
+    expect(validateEmail('')).not.toBeNull()
+  })
+
+  it('validateNewPassword: lunghezza minima e ripetizione uguale', () => {
+    expect(validateNewPassword('abcdef', 'abcdef')).toBeNull()
+    expect(validateNewPassword('abc', 'abc')).toMatch(/almeno/)
+    expect(validateNewPassword('abcdef', 'abcdeg')).toMatch(/coincidono/)
+  })
+
+  it('traduce gli errori nuovi di Supabase', () => {
+    expect(describeAuthError('New password should be different from the old password.')).toMatch(/diversa/)
+    expect(describeAuthError('Auth session missing!')).toMatch(/scaduto/)
   })
 })

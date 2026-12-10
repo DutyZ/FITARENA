@@ -24,6 +24,8 @@ solo se rispetta tutte le condizioni dell'esercizio; altrimenti è **scartata** 
 | Piegamenti | il gomito scende sotto ~100°, le braccia si estendono in alto (~160°), il corpo resta in linea |
 | Squat | il ginocchio scende sotto ~100° e le ginocchia non collassano verso l'interno |
 | Addominali | il busto si solleva oltre ~40° da terra e poi torna giù |
+| Affondi | il ginocchio davanti scende sotto ~105° e poi la gamba si stende (~160°); ogni discesa è una ripetizione, con qualunque gamba |
+| Ponte glutei | l'anca sale fino a ~165° (corpo in linea retta) e poi torna giù (sotto ~135°) |
 | Plank | non conta ripetizioni ma **secondi**: il tempo corre solo con il corpo in linea |
 
 ## Punteggi
@@ -36,6 +38,8 @@ Un allenamento vale i punti qui sotto. Il calcolo lo fa il database al momento d
 | Squat | squat | reps | 1 | – |
 | Addominali | situp | reps | 1 | – |
 | Plank | plank | hold | – | 5 |
+| Affondi | lunge | reps | 1 | – |
+| Ponte glutei | bridge | reps | 1 | – |
 
 - Ripetizioni scartate: 0 punti (ma vengono registrate: "12 fatti, 10 validi").
 - Plank: 1 punto ogni 5 secondi interi (12 s → 2 punti).
@@ -83,7 +87,8 @@ il record), `clean_reps` (ripetizioni valide in un allenamento senza nessuno sca
 | streak_30 | 🌋 | Mese di fuoco | Ti alleni 30 giorni consecutivi | streak | 30 |
 | clean_10 | ✨ | Pulito | 10 ripetizioni valide senza nemmeno uno scarto | clean_reps | 10 |
 | clean_25 | 💎 | Impeccabile | 25 ripetizioni valide senza nemmeno uno scarto | clean_reps | 25 |
-| all_rounder | 🧩 | Completo | Hai provato tutti e 4 gli esercizi | exercises | 4 |
+| all_rounder | 🧩 | Completo | Hai provato 4 esercizi diversi | exercises | 4 |
+| all_rounder_6 | 🏵️ | Atleta completo | Hai provato tutti e 6 gli esercizi | exercises | 6 |
 | points_1000 | ⭐ | Mille punti | Hai raggiunto 1000 punti | points | 1000 |
 
 ## Classifiche

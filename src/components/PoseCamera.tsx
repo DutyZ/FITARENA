@@ -13,6 +13,8 @@ import {
   type PoseStats,
 } from '../pose/index.ts'
 import { EXERCISES, HOLD_FAULT_MESSAGES, REP_ERROR_MESSAGES, type ExerciseDetector, type ExerciseId, type ExerciseState } from '../exercises/index.ts'
+import { announcement } from '../exercises/announce.ts'
+import { say, setVoiceEnabled, speechSupported, stopSpeaking, unlockSpeech, voiceEnabled } from '../pose/speech.ts'
 import ExerciseGuide from './ExerciseGuide.tsx'
 import ExerciseStats from './ExerciseStats.tsx'
 import SaveWorkout from './SaveWorkout.tsx'
@@ -169,10 +171,12 @@ export default function PoseCamera({ exerciseId }: { exerciseId: ExerciseId }) {
   const [guideOpen, setGuideOpen] = useState(true)
   const [delegate, setDelegate] = useState<'GPU' | 'CPU' | null>(null)
   const [aspect, setAspect] = useState('3 / 4')
+  const [voice, setVoice] = useState(voiceEnabled)
 
   const stop = useCallback(() => {
     if (startedAtRef.current !== null && stoppedAtRef.current === null) stoppedAtRef.current = Date.now()
     sessionRef.current++
+    stopSpeaking()
     engineRef.current?.stop()
     engineRef.current = null
     stopStream(streamRef.current)
@@ -198,6 +202,7 @@ export default function PoseCamera({ exerciseId }: { exerciseId: ExerciseId }) {
     if (!video || !canvas) return
 
     stop()
+    unlockSpeech() // su iPhone la voce parte solo se è stata "sbloccata" da un tocco
     const session = sessionRef.current
     const cancelled = () => session !== sessionRef.current
 
@@ -251,6 +256,8 @@ export default function PoseCamera({ exerciseId }: { exerciseId: ExerciseId }) {
     const detector = exercise.create()
     detectorRef.current = detector
     let published = detector.state
+    // l'ultimo stato visto (published si aggiorna solo ~7 volte al secondo)
+    let lastSeen = detector.state
     let publishedAt = 0
     setExState(published)
 
@@ -263,6 +270,9 @@ export default function PoseCamera({ exerciseId }: { exerciseId: ExerciseId }) {
       onFrame: (frame) => {
         const s = detector.update(frame)
         buzz(s, published)
+        const phrase = announcement(lastSeen, s)
+        lastSeen = s
+        if (phrase) say(phrase)
         // React si aggiorna subito quando cambia qualcosa di importante, altrimenti ~7 volte al secondo
         if (changedMeaningfully(s, published) || frame.timestamp - publishedAt >= LIVE_REFRESH_MS) {
           published = s
@@ -381,6 +391,19 @@ export default function PoseCamera({ exerciseId }: { exerciseId: ExerciseId }) {
             <Check ok={analysis?.framing.state === 'full'} text={analysis ? framingText(analysis) : 'Cerco il tuo corpo…'} />
             <Check ok={analysis?.light === 'ok'} text={analysis ? lightText(analysis) : 'Controllo la luce…'} />
           </ul>
+          {speechSupported() && (
+            <button
+              type="button"
+              className="btn btn--ghost btn--small"
+              aria-pressed={voice}
+              onClick={() => {
+                setVoice(!voice)
+                setVoiceEnabled(!voice)
+              }}
+            >
+              Voce: {voice ? 'sì' : 'no'}
+            </button>
+          )}
           <div className="btn-row">
             <button type="button" className="btn btn--ghost" onClick={resetCounters}>
               Azzera

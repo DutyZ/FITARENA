@@ -267,3 +267,100 @@ export const PLANK_CONFIG: PlankConfig = {
     sideSwitchMargin: 0.15,
   },
 }
+
+// ───────────── Affondi ─────────────
+// Telecamera di FRONTE o di FIANCO, persona in piedi. Si misura il ginocchio più piegato (la gamba
+// davanti): 180° = gamba tesa. Ogni discesa è una ripetizione, qualunque gamba sia davanti.
+
+export interface LungeConfig {
+  knee: CycleThresholds
+  position: {
+    /** Inclinazione minima della linea spalla-caviglia rispetto all'orizzontale (in piedi ~90°). */
+    minBodyTiltDeg: number
+    /** Visibilità minima (0-1) di spalla, anca, ginocchio e caviglia di una gamba. */
+    minVisibility: number
+  }
+  smoothing: SmoothingConfig
+  tracking: TrackingConfig
+}
+
+export const LUNGE_CONFIG: LungeConfig = {
+  knee: {
+    upMin: 160,
+    downStart: 150,
+    depthMax: 105, // ginocchio davanti a ~90-105°
+    attemptBelow: 130,
+    turnDelta: 15,
+    stallMs: 1200,
+    stallEps: 1.5,
+  },
+  position: {
+    minBodyTiltDeg: 55,
+    minVisibility: 0.5,
+  },
+  smoothing: {
+    tauMs: 80,
+  },
+  tracking: {
+    lostToleranceMs: 600,
+    sideSwitchMargin: 0.15,
+  },
+}
+
+// ───────────── Ponte glutei ─────────────
+// Telecamera di FIANCO, persona sdraiata a pancia in su, ginocchia piegate, piedi a terra. Si misura
+// l'angolo dell'anca (spalla-anca-ginocchio): ~120° a riposo, ~170-180° con il bacino sollevato.
+// Come per gli addominali, le soglie sono espresse in gradi "intuitivi" (angolo dell'anca): il codice
+// le converte da solo.
+//
+// Ordine obbligatorio:  restMax  <  startAbove  <  attemptAbove  <  liftMin
+
+export interface BridgeConfig {
+  hip: {
+    /** GIÙ: per chiudere la ripetizione l'anca deve tornare sotto questo angolo.
+     *  Sopra → scartata ("non sei tornato giù"). */
+    restMax: number
+    /** Salire oltre questo angolo fa iniziare una ripetizione. */
+    startAbove: number
+    /** Movimenti che non superano nemmeno questo angolo sono tremolii e vengono ignorati. */
+    attemptAbove: number
+    /** SU: l'anca deve arrivare ad almeno questo angolo per essere VALIDA (corpo quasi in linea retta).
+     *  Sotto → "non ti sei sollevato abbastanza". */
+    liftMin: number
+    turnDelta: number
+    stallMs: number
+    stallEps: number
+  }
+  position: {
+    /** Inclinazione massima della linea spalla-ginocchio rispetto all'orizzontale: sdraiato è ~20-45°,
+     *  in piedi ~90° e non deve contare. */
+    maxTiltDeg: number
+    /** Visibilità minima (0-1) di spalla, anca e ginocchio. */
+    minVisibility: number
+  }
+  smoothing: SmoothingConfig
+  tracking: TrackingConfig
+}
+
+export const BRIDGE_CONFIG: BridgeConfig = {
+  hip: {
+    restMax: 135,
+    startAbove: 145,
+    attemptAbove: 152,
+    liftMin: 165,
+    turnDelta: 8,
+    stallMs: 1200,
+    stallEps: 1.5,
+  },
+  position: {
+    maxTiltDeg: 60,
+    minVisibility: 0.5,
+  },
+  smoothing: {
+    tauMs: 80,
+  },
+  tracking: {
+    lostToleranceMs: 500,
+    sideSwitchMargin: 0.15,
+  },
+}

@@ -256,7 +256,7 @@ describe('my_stats', () => {
     expect(byEx.pushup).toMatchObject({ workouts: 1, valid_reps: 10, rejected_reps: 2, points: 10, best_reps: 10 })
     expect(byEx.plank).toMatchObject({ kind: 'hold', best_seconds: 65, points: 13 })
     expect(byEx.situp).toMatchObject({ workouts: 0, points: 0 })
-    expect(s.badges).toHaveLength(16)
+    expect(s.badges).toHaveLength(17)
     const earned = s.badges.filter((b: any) => b.earned_at).map((b: any) => b.code)
     expect(earned).toEqual(expect.arrayContaining(['first_workout', 'plank_60']))
     expect(earned).not.toContain('streak_7')

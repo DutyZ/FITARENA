@@ -19,6 +19,7 @@ interface BodyRow {
   activity: BodyProfile['activity']
   level: BodyProfile['level']
   workout_days: number
+  exercises_per_session: number
   pace: BodyProfile['pace']
   cheat_meals_per_week: number
   cheat_extra_kcal: number
@@ -42,6 +43,7 @@ function fromRow(r: BodyRow): SavedBody {
       activity: r.activity,
       level: r.level,
       workoutDays: r.workout_days,
+      exercisesPerSession: r.exercises_per_session ?? 4,
       pace: r.pace,
       cheatMealsPerWeek: r.cheat_meals_per_week,
       cheatExtraKcal: r.cheat_extra_kcal,
@@ -69,6 +71,7 @@ export async function saveBody(p: BodyProfile): Promise<SavedBody> {
     p_pace: p.pace,
     p_cheat_meals: p.cheatMealsPerWeek,
     p_cheat_extra_kcal: p.cheatExtraKcal,
+    p_exercises_per_session: p.exercisesPerSession,
   })
   return fromRow(row)
 }
@@ -121,6 +124,31 @@ export const addMeal = (m: { name: string; kcal: number; grams?: number | null; 
   })
 
 export const deleteMeal = (id: string) => rpc<null>('delete_meal', { p_id: id })
+
+/** Un pasto "da rimettere": gli ultimi mangiati o i preferiti. */
+export interface QuickMeal {
+  id?: string
+  name: string
+  kcal: number
+  grams: number | null
+  protein_g: number | null
+  carbs_g: number | null
+  fat_g: number | null
+}
+
+export const fetchRecentMeals = (limit = 8) => rpc<QuickMeal[]>('recent_meals', { p_limit: limit })
+export const fetchFavoriteMeals = () => rpc<QuickMeal[]>('list_favorite_meals')
+export const deleteFavoriteMeal = (id: string) => rpc<null>('delete_favorite_meal', { p_id: id })
+
+export const saveFavoriteMeal = (m: QuickMeal) =>
+  rpc<null>('save_favorite_meal', { p_name: m.name, p_kcal: m.kcal, p_grams: m.grams, p_protein: m.protein_g, p_carbs: m.carbs_g, p_fat: m.fat_g })
+
+export interface DayTotal {
+  day: string
+  total_kcal: number
+}
+
+export const fetchMealsWeek = (days = 7) => rpc<DayTotal[]>('meals_week', { p_days: days })
 
 // ───────────── Analisi della foto ─────────────
 
